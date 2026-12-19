@@ -396,6 +396,108 @@ def build_team_games_played(master_rows, season, up_to_round):
 
 
 # ----------------------------------------------------------------------
+# Last season's player data for the first rounds (19 Dec 2026)
+# ----------------------------------------------------------------------
+# Before this, round 1 gave no try-scorer chances at all: every player had 0 games "this season", and the model
+# skips anyone with fewer than 3. Now, while predicting rounds 1 to 5, each player's own games from LAST season are
+# added to his game log, but only as a partial vote that fades out:
+#
+#   * Last season is worth PRIOR_SEASON_WORTH_GAMES games when predicting round 1, then a fifth less each round
+#     (6, 4.8, 3.6, 2.4, 1.2) and nothing from round 6. It is never worth more than the games he actually played.
+#   * Like a pseudo-count, last season's share of his try rate is worth / (worth + games played this season), so it
+#     shrinks as this season's games build up: round 1 is all last season; round 3 after 2 games is 64% last season;
+#     round 5 after 4 games is 23%; round 6 is 0% and the model is exactly as before.
+#   * The rate is the PLAYER'S OWN, whatever team he played for: the log is keyed by player name, so someone who has
+#     changed clubs carries his own record across.
+#   * Only the base try rate (Component 1) uses last season. Form (FMI), involvement (IQS) and attack share stay
+#     this-season-only: last season's final weeks are not this season's form, and a player's tries for another team
+#     must not count as a share of his new team's tries.
+#   * Players with no usable history (new to the competition) are skipped as before until they have 3 games.
+# Last season's rows are copies tagged with PRIOR_WEIGHT_KEY (each row's vote, at most 1); this season's rows are
+# untouched, so from round 6 every number is identical to before.
+PRIOR_SEASON_UNTIL_ROUND = 5
+PRIOR_SEASON_WORTH_GAMES = 6.0
+PRIOR_WEIGHT_KEY = "_prior_season_weight"
+
+
+def prior_season_worth(up_to_round):
+    """How many games last season counts for when predicting `up_to_round` (0 from round 6)."""
+    if up_to_round < 1 or up_to_round > PRIOR_SEASON_UNTIL_ROUND:
+        return 0.0
+    return PRIOR_SEASON_WORTH_GAMES * (PRIOR_SEASON_UNTIL_ROUND + 1 - up_to_round) / PRIOR_SEASON_UNTIL_ROUND
+
+
+def game_weight(game):
+    """A row's vote in the base try rate: 1 for this season's games, less for last season's."""
+    return game.get(PRIOR_WEIGHT_KEY, 1)
+
+
+def current_season_games(games):
+    """Only this season's rows (drops last season's carried-over rows)."""
+    return [g for g in games if PRIOR_WEIGHT_KEY not in g]
+
+
+def effective_games(games):
+    """This season's games plus last season's (faded) worth -- the sample size the model really has."""
+    return sum(game_weight(g) for g in games)
+
+
+def prior_season_share_from_games(games):
+    """Last season's share of the base try rate for this game log (0 in-season)."""
+    total = effective_games(games)
+    prior = sum(game_weight(g) for g in games if PRIOR_WEIGHT_KEY in g)
+    return prior / total if total else 0.0
+
+
+def prior_season_share(up_to_round, n_current_games, n_prior_games):
+    """Last season's share of a player's base try rate (0 to 1)."""
+    worth = min(prior_season_worth(up_to_round), n_prior_games)
+    if worth <= 0:
+        return 0.0
+    return worth / (worth + n_current_games)
+
+
+def build_model_game_log(master_rows, season, up_to_round):
+    """
+    The game log the try-scorer model uses: build_player_game_log for this season, plus (rounds 1 to 5 only) the
+    player's own last-season games in front, each tagged with its faded vote. From round 6 this is exactly
+    build_player_game_log. The CSV row dicts are copied, never changed.
+    """
+    current = build_player_game_log(master_rows, season, up_to_round)
+    worth = prior_season_worth(up_to_round)
+    if worth <= 0:
+        return current
+    prior = build_player_game_log(master_rows, safe_int(season) - 1, float("inf"))
+    combined = defaultdict(list)
+    for player in set(current) | set(prior):
+        prior_games = prior.get(player, [])
+        per_game = min(1.0, worth / len(prior_games)) if prior_games else 0.0
+        combined[player] = [dict(g, **{PRIOR_WEIGHT_KEY: per_game}) for g in prior_games] + current.get(player, [])
+    return combined
+
+
+def compute_model_avg_tries_per_team_per_game(master_rows, season, up_to_round):
+    """
+    compute_real_avg_tries_per_team_per_game, with last season's average blended in for rounds 1 to 5 (round 1 has
+    no games yet, so it would otherwise be None). Last season counts as `worth` rounds against the rounds played.
+    From round 6, or with no last-season data, it is exactly compute_real_avg_tries_per_team_per_game.
+    """
+    current = compute_real_avg_tries_per_team_per_game(master_rows, season, up_to_round)
+    worth = prior_season_worth(up_to_round)
+    if worth <= 0:
+        return current
+    prior = compute_real_avg_tries_per_team_per_game(master_rows, safe_int(season) - 1, float("inf"))
+    if prior is None:
+        return current
+    if current is None:
+        return prior
+    rounds_played = len({safe_int(r["round"]) for r in master_rows
+                         if r["season"] == str(season) and safe_int(r["round"]) < up_to_round})
+    share = worth / (worth + rounds_played)
+    return share * prior + (1 - share) * current
+
+
+# ----------------------------------------------------------------------
 # Component 1 -- Position-adjusted base TPG
 # ----------------------------------------------------------------------
 
@@ -471,17 +573,20 @@ def component_1_base_tpg(games, position_code, weighted_league_tpg_by_position):
     if not games:
         return 0.0, 0.0, None
 
-    total_tries = sum(safe_int(g["tries"]) for g in games)
-    n_games = len(games)
+    # Every sum is weighted by game_weight: 1 for this season's games (so in-season numbers are unchanged), less for
+    # last season's carried-over games in rounds 1 to 5 (see build_model_game_log).
+    total_tries = sum(game_weight(g) * safe_int(g["tries"]) for g in games)
+    n_games = effective_games(games)
     raw_season_tpg = total_tries / n_games
 
     # --- Minutes reprojection (Option B) ---------------------------------
     REFERENCE_MINUTES = 80.0
-    played_minutes = [
-        m for m in (parse_mins_played(g["mins_played"]) for g in games)
+    played = [
+        (game_weight(g), m) for g, m in ((g, parse_mins_played(g["mins_played"])) for g in games)
         if m is not None and m > 0
     ]
-    total_minutes = sum(played_minutes)
+    played_minutes = [m for _, m in played]
+    total_minutes = sum(w * m for w, m in played)
     if total_minutes > 0:
         last5 = played_minutes[-5:]
         expected_minutes = min(sum(last5) / len(last5), REFERENCE_MINUTES)
@@ -1134,9 +1239,11 @@ def calculate_player_xtry_raw(
     raw_season_tpg, base_tpg_adjusted, expected_minutes = component_1_base_tpg(
         games, position_code, weighted_league_tpg_by_position
     )
-    fmi_raw, blended_try_rate = component_2_fmi(games, base_tpg_adjusted)
+    # Form, involvement and attack share are this season only (last season's rows only feed the base rate).
+    this_season = current_season_games(games)
+    fmi_raw, blended_try_rate = component_2_fmi(this_season, base_tpg_adjusted)
 
-    season_iqs, recent_iqs, iqs_mult = component_3_iqs(games)
+    season_iqs, recent_iqs, iqs_mult = component_3_iqs(this_season)
 
     zcr_pos_ratio, zcr_overall_ratio, zcr_factor, zcr_used_full_blend = component_4_zcr(
         position_code, opponent_team_full, weighted_zcr_lookup,
@@ -1154,7 +1261,7 @@ def calculate_player_xtry_raw(
     )
 
     player_try_share, share_factor, attack_share_mult = component_7_attack_share(
-        games, team, team_season_tries, team_games_played
+        this_season, team, team_season_tries, team_games_played
     )
 
     context_mult, context_notes = component_8_context(
@@ -1175,7 +1282,12 @@ def calculate_player_xtry_raw(
         "is_home": is_home,
         "raw_xtry": raw_xtry,
         "components": {
-            "n_games": len(games),  # exposed for decision_engine's uncertainty penalty (1/sqrt(n))
+            # exposed for decision_engine's uncertainty penalty (1/sqrt(n)); in rounds 1-5 last season counts only
+            # for its faded worth, so an early-season chance keeps a real small-sample discount
+            "n_games": round(effective_games(games), 2),
+            "n_games_this_season": len(this_season),
+            "prior_season_share": round(
+                prior_season_share_from_games(games), 4),
             "raw_season_tpg": round(raw_season_tpg, 4),
             "base_tpg_adjusted": round(base_tpg_adjusted, 4),
             "expected_minutes": round(expected_minutes, 1) if expected_minutes is not None else None,
