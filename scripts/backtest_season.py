@@ -46,6 +46,7 @@ from nrl_elo import HOME_ADVANTAGE, build_elo_ratings, expected_margin, expected
 from xtry_model import (  # noqa: E402
     build_player_game_log, build_team_games_played, build_team_ruck_speeds,
     compute_real_avg_tries_per_team_per_game, normalise_match_xtry, safe_int,
+    build_model_game_log, compute_model_avg_tries_per_team_per_game, prior_season_worth,
 )
 
 UPSET_BELOW = 0.25        # the winner had under this chance
@@ -94,10 +95,10 @@ def predict_round(season, rnd, baselines, master_rows, match_rows):
         })
 
     # --- try scorers: xTry on games before this round, for the players who played ---
-    by_player = build_player_game_log(master_rows, season, rnd)
+    by_player = build_model_game_log(master_rows, season, rnd)          # + last season's, rounds 1 to 5
     team_games = build_team_games_played(master_rows, season, rnd)
     att_speed, speed_allowed = build_team_ruck_speeds(master_rows, season, rnd)
-    avg_tries = compute_real_avg_tries_per_team_per_game(master_rows, season, rnd)
+    avg_tries = compute_model_avg_tries_per_team_per_game(master_rows, season, rnd)
     team_tries = defaultdict(int)
     for r in master_rows:
         if r["season"] == str(season) and safe_int(r["round"]) < rnd:
@@ -110,9 +111,11 @@ def predict_round(season, rnd, baselines, master_rows, match_rows):
             if aliases.get(short):
                 full_to_short[aliases[short]] = short
         played = defaultdict(dict)       # team_short -> {player: tries} for this round
+        listed_at = {}                   # (team_short, player) -> position that round (what the team list said)
         for r in master_rows:
             if r["season"] == str(season) and safe_int(r["round"]) == rnd:
                 played[r["team"]][r["player_name"]] = safe_int(r["tries"])
+                listed_at[(r["team"], r["player_name"])] = r["position"]
         for mt in matches:
             raws = {}
             for side, team_full, opp_full, is_home in (("home", mt["home_team"], mt["away_team"], True),
@@ -122,6 +125,11 @@ def predict_round(season, rnd, baselines, master_rows, match_rows):
                     continue
                 roster = get_squad(master_rows, short, season, rnd)          # most frequent position so far
                 squad = {p: pos for p, pos in roster.items() if p in played.get(short, {})}
+                # No game for this team yet this season (round 1, or a new signing): use the team-list position, as
+                # the real Thursday run does. Only matters in rounds 1 to 5, when last season's games count.
+                if prior_season_worth(rnd) > 0:
+                    for p in played.get(short, {}):
+                        squad.setdefault(p, listed_at[(short, p)])
                 raws[side] = build_raw_scores(baselines, by_player, team_games, team_tries, att_speed,
                                               speed_allowed, squad, short, opp_full, is_home)
             if "home" in raws and "away" in raws:

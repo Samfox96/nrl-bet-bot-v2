@@ -90,6 +90,7 @@ from xtry_model import (  # noqa: E402
     load_csv, load_json, safe_int, normalise_position,
     build_player_game_log, build_team_games_played, build_team_overall_zcr,
     build_team_ruck_speeds, calculate_player_xtry_raw, compute_real_avg_tries_per_team_per_game,
+    build_model_game_log, compute_model_avg_tries_per_team_per_game, current_season_games,
 )
 from recency_weighted_baselines import build_weighted_tpg_baseline, build_weighted_zcr_baseline  # noqa: E402
 from nrl_elo import build_elo_ratings, expected_win_probability, expected_margin, MARGIN_MAE_POINTS  # noqa: E402
@@ -687,7 +688,9 @@ def build_raw_scores(baselines, by_player, team_games_played, team_season_tries,
         if pos_code is None:
             continue
 
-        scored_last_game = safe_int(games[-1]["tries"]) > 0
+        # Last game THIS season only: in rounds 1 to 5 the log also holds last season's games (base rate only).
+        this_season = current_season_games(games)
+        scored_last_game = bool(this_season) and safe_int(this_season[-1]["tries"]) > 0
 
         raw_composite = due_severity_by_player.get(player_name)
         due_flag_severity = raw_composite if (raw_composite is not None and raw_composite > 0) else None
@@ -738,10 +741,12 @@ def generate_round_predictions(season, up_to_round, the_odds_api_key, data_dir="
         )
     fixtures = season_draw["rounds"][round_key]["fixtures"]
 
-    by_player = build_player_game_log(master_rows, season, up_to_round)
+    # Rounds 1 to 5 also carry each player's own last-season games into the base try rate, fading out (19 Dec 2026);
+    # from round 6 these are exactly the this-season-only figures.
+    by_player = build_model_game_log(master_rows, season, up_to_round)
     team_games_played = build_team_games_played(master_rows, season, up_to_round)
     attacking_speed, speed_allowed = build_team_ruck_speeds(master_rows, season, up_to_round)
-    real_avg_tries = compute_real_avg_tries_per_team_per_game(master_rows, season, up_to_round)
+    real_avg_tries = compute_model_avg_tries_per_team_per_game(master_rows, season, up_to_round)
 
     team_season_tries = defaultdict(int)
     for r in master_rows:
