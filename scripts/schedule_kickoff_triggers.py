@@ -107,7 +107,7 @@ def fetch_current_round_kickoffs():
     return round_num, kickoffs
 
 
-def create_cronjob_trigger(api_key, github_token, round_num, match, trigger_dt):
+def create_cronjob_trigger(api_key, github_token, round_num, match, trigger_dt, season=None):
     """
     Creates one cron-job.org scheduled job that will fire a single POST to
     GitHub's workflow_dispatch endpoint at the given AEST datetime.
@@ -160,7 +160,9 @@ def create_cronjob_trigger(api_key, github_token, round_num, match, trigger_dt):
                         # straight to resolve_event_for_fixture().
                         "fixture": f"{match['home_team']} v {match['away_team']}",
                         "round": str(round_num),
-                        "season": "2026",
+                        # The match's own year (an NRL season never crosses
+                        # New Year), so a new season needs no edit here.
+                        "season": str(season or match["kickoff_aest"].year),
                     },
                 }),
             },
@@ -294,7 +296,8 @@ def main():
             continue
 
         job_id = create_cronjob_trigger(
-            cronjob_api_key, github_token, round_num, match, trigger_dt
+            cronjob_api_key, github_token, round_num, match, trigger_dt,
+            season=match["kickoff_aest"].year,
         )
         if job_id:
             created_count += 1

@@ -89,7 +89,71 @@ class SeasonStatus(unittest.TestCase):
                 ss.main(["--data-dir", d, "--next-round"], today=SUMMER)
         self.assertIn("state=off_season", out)
         self.assertIn("last_round=31", out)
-        self.assertEqual(nxt.getvalue().strip(), "32")
+        # Off-season, the next round is the next season's round 1 (it used to say 32, which doesn't exist).
+        self.assertEqual(nxt.getvalue().strip(), "1")
+
+
+# ---- picking up the next season by itself (19 Dec 2026) ----
+
+from datetime import datetime, timezone  # noqa: E402
+
+FINISHED_2026 = (master(2026, 31), matches(2026, {28: 4, 29: 2, 30: 2, 31: 1}, 31))
+
+
+def draw_2027(kickoffs=("2027-03-05T09:00:00Z", "2027-03-07T06:00:00Z")):
+    entry = {"fixtures": [["Perth Bears", "South Sydney Rabbitohs"], ["Melbourne Storm", "Penrith Panthers"]]}
+    if kickoffs:
+        entry["kickoffs_utc"] = list(kickoffs)
+    return lambda season: {"rounds": {"1": entry}} if season == 2027 else {"rounds": {}}
+
+
+def at(y, m, d, h=0):
+    return datetime(y, m, d, h, tzinfo=timezone.utc)
+
+
+class NextSeason(unittest.TestCase):
+    def test_without_the_new_draw_it_waits_then_goes_red_on_1_feb(self):
+        none = lambda season: {"rounds": {}}  # noqa: E731
+        self.assertEqual(ss.status(*FINISHED_2026, SUMMER, draws=none)["state"], "off_season")
+        s = ss.status(*FINISHED_2026, PRESEASON, draws=none)
+        self.assertEqual(s["state"], "off_season_overdue")
+        self.assertIn("2027 draw", s["reason"])
+
+    def test_new_draw_in_means_pre_season_and_never_overdue(self):
+        s = ss.status(*FINISHED_2026, PRESEASON, draws=draw_2027(), now=at(2027, 2, 10))
+        self.assertEqual((s["state"], s["next_season"], s["next_round"]), ("pre_season", 2027, 1))
+
+    def test_round_one_week_starts_the_round_one_jobs(self):
+        s = ss.status(*FINISHED_2026, date(2027, 3, 1), draws=draw_2027(), now=at(2027, 3, 1))
+        self.assertEqual(s["state"], "season_starting")
+
+    def test_after_round_one_the_weekly_scrape_runs_for_the_new_season(self):
+        before = ss.status(*FINISHED_2026, date(2027, 3, 7), draws=draw_2027(), now=at(2027, 3, 7, 8))
+        after = ss.status(*FINISHED_2026, date(2027, 3, 7), draws=draw_2027(), now=at(2027, 3, 7, 11))
+        self.assertEqual(before["state"], "season_starting")
+        self.assertEqual((after["state"], after["next_season"], after["next_round"]), ("in_season", 2027, 1))
+
+    def test_no_kickoff_times_means_round_one_counts_as_played_from_15_march(self):
+        draws = draw_2027(kickoffs=None)
+        self.assertEqual(ss.status(*FINISHED_2026, date(2027, 3, 1), draws=draws)["state"], "pre_season")
+        self.assertEqual(ss.status(*FINISHED_2026, date(2027, 3, 10), draws=draws)["state"], "season_starting")
+        self.assertEqual(ss.status(*FINISHED_2026, date(2027, 3, 15), draws=draws)["state"], "in_season")
+
+    def test_command_line_reads_the_draw_file_and_prints_the_next_season(self):
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "nrl_master.csv").write_text("season,round\n2026,31\n", encoding="utf-8")
+            (Path(d) / "match_data_FINAL_fixed.csv").write_text("season,round\n2026,31\n", encoding="utf-8")
+            (Path(d) / "season_draw_2027.json").write_text(
+                '{"rounds": {"1": {"fixtures": [["A", "B"]], "kickoffs_utc": ["2027-03-05T09:00:00Z"]}}}', encoding="utf-8")
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                ss.main(["--data-dir", d], today=PRESEASON)
+            season = io.StringIO()
+            with redirect_stdout(season):
+                ss.main(["--data-dir", d, "--next-season"], today=PRESEASON)
+        self.assertIn("state=pre_season", buf.getvalue())
+        self.assertIn("next_season=2027", buf.getvalue())
+        self.assertEqual(season.getvalue().strip(), "2027")
 
 
 if __name__ == "__main__":

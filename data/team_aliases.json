@@ -1,5 +1,5 @@
 {
-  "_comment": "Maps every known variant -> canonical full team name. Add new variants here, never hardcode team names in scripts.",
+  "_comment": "Maps every known variant -> canonical full team name. Add new variants here, never hardcode team names in scripts. Perth Bears added 19 Dec 2026: the 18th club from the 2027 season (each season's draw decides who plays, so listing them here does not change 2026 checks).",
   "canonical_teams": [
     "Brisbane Broncos",
     "Canberra Raiders",
@@ -17,7 +17,8 @@
     "South Sydney Rabbitohs",
     "St George Illawarra Dragons",
     "Sydney Roosters",
-    "Wests Tigers"
+    "Wests Tigers",
+    "Perth Bears"
   ],
   "aliases": {
     "Broncos": "Brisbane Broncos",
@@ -91,6 +92,10 @@
 
     "Wests Tigers": "Wests Tigers",
     "Tigers": "Wests Tigers",
-    "West Tigers": "Wests Tigers"
+    "West Tigers": "Wests Tigers",
+
+    "Bears": "Perth Bears",
+    "Perth": "Perth Bears",
+    "Perth Bears": "Perth Bears"
   }
 }

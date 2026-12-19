@@ -31,21 +31,33 @@ PENDING_DIR = DATA_DIR / "pending"
 MASTER_CSV = DATA_DIR / "nrl_master.csv"
 STATUS_MD = REPO_ROOT / "STATUS.md"
 VALIDATE_SCRIPT = REPO_ROOT / "scripts" / "validate_round.py"
+sys.path.insert(0, str(REPO_ROOT / "scripts"))
+import season_status  # noqa: E402
 TEAM_ALIASES_JSON = DATA_DIR / "team_aliases.json"
 POSITION_ALIASES_JSON = DATA_DIR / "position_aliases.json"
 
 
 def get_next_round():
+    """
+    (season, round) to merge next. Per season since 19 Dec 2026: it used to be
+    "highest round in the file + 1" across ALL seasons, which would have asked
+    for round 32 instead of round 1 when 2027 starts. season_status.py works it
+    out (and moves to the new season once its round 1 has been played).
+    """
     if not MASTER_CSV.exists():
         raise FileNotFoundError(f"{MASTER_CSV} not found — cannot determine current round.")
-    df = pd.read_csv(MASTER_CSV)
-    current_max = int(df["round"].max())
-    return current_max + 1
+    result = season_status.compute(DATA_DIR)
+    if result["next_round"] is None or result["next_season"] is None:
+        raise RuntimeError(f"Could not work out the next round: {result['reason']}")
+    return int(result["next_season"]), int(result["next_round"])
 
 
-def run_validation(pending_csv, round_num):
+def run_validation(pending_csv, round_num, season=None):
+    cmd = ["python3", str(VALIDATE_SCRIPT), str(pending_csv), str(round_num)]
+    if season is not None:
+        cmd.append(str(season))
     result = subprocess.run(
-        ["python3", str(VALIDATE_SCRIPT), str(pending_csv), str(round_num)],
+        cmd,
         capture_output=True, text=True
     )
     print(result.stdout)
@@ -201,14 +213,24 @@ def find_pending_file(expected_round):
     return expected_path
 
 
-def main():
-    expected_round = get_next_round()
+def main(argv=None):
+    import argparse
+    parser = argparse.ArgumentParser(description="Validate and merge the next round's pending player stats.")
+    parser.add_argument("--season", type=int, default=None, help="default: worked out by season_status.py")
+    parser.add_argument("--round", type=int, default=None, help="default: worked out by season_status.py")
+    args = parser.parse_args(argv)
+    if args.season is None or args.round is None:
+        season, expected_round = get_next_round()
+        season = args.season if args.season is not None else season
+        expected_round = args.round if args.round is not None else expected_round
+    else:
+        season, expected_round = args.season, args.round
     pending_csv = find_pending_file(expected_round)
 
-    print(f"Next expected round: {expected_round}")
+    print(f"Next expected round: {expected_round} of {season}")
     print(f"Pending file: {pending_csv}")
 
-    passed, validation_output = run_validation(pending_csv, expected_round)
+    passed, validation_output = run_validation(pending_csv, expected_round, season)
 
     if not passed:
         print(f"\nValidation FAILED for round {expected_round}.")

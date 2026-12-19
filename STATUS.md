@@ -4,6 +4,15 @@ _This file is the single source of truth for "is the data trustworthy right now.
 ---
 
 ## Last Updated
+**2026-12-19 (ready for 2027, extra-markets research, 2026 review)** — Three Up next items in one pull request.
+- **The bot is ready for 2027 without hand edits.** New `scripts/season_draw.py` answers "which teams should play this round" for any season: the season's draw (`data/season_draw_<season>.json`, one file per season now), else a hand-made bye list (only 2026 has one, renamed `scripts/bye_schedule_2026.json`), else for the four rounds after round 27 just how many teams play (8, 4, 4, 2). Byes come from the draw when there's no hand-made list. `validate_round.py`, `merge_match_results_backfill.py`, the scrapers' coverage checks and `scrape_match_results.py` all use it, so 2027's 18 clubs (the Perth Bears, added to `team_aliases.json`) and any season's finals validate. All 31 real 2026 rounds still pass (tested). 2026 is no longer written into the workflows or any script default: the season comes from `season_status.py` (`next_season`), team-list rows and kickoff triggers take the match year, `merge_round.py` takes `--season/--round` (it used to take "highest round + 1" across all seasons, which would have asked for round 32 instead of 2027 round 1).
+- **Next season's draw is picked up by itself.** Every off-season week, the weekly update now opens nrl.com's draw page for next season's rounds 1-2 (`extend_season_draw.py --quiet-if-unpublished --require-season-evidence`) and commits `data/season_draw_<year>.json` once it's published. It keeps each match's kickoff time and refuses a page that shows a different season (nrl.com may show last season's draw before the new one is out). `season_status.py` then moves on by itself: `pre_season` (quiet), `season_starting` (round 1 within a week: team lists, kickoff triggers and predictions run for round 1), then `in_season` once round 1 has been played (4 hours after its last kickoff; 15 March if the draw has no times). The 1 Feb red alarm now means "next season's draw still isn't in". **Not tested against the live site**: this session couldn't reach nrl.com, so the page parser is tested on HTML built from the markup the scripts already document; the first real check is the next off-season run's "Look for next season's draw" step log.
+- **Finals 2026 (rounds 28-31) were already backfilled** (16 Oct): both data files hold the whole season.
+- **Known gap for round 1:** predictions for a new season's round 1 run but give no try-scorer chances, because the model only uses the current season's player stats (checked with a pretend 2027 round 1). Carrying last season's player data into rounds 1-5 is a follow-up (also in the season review's "what to improve").
+- **Extra markets research** (`docs/research/odds-api-extra-markets-2026-12.md`): The Odds API's own pages couldn't be read from this session (host not allowed), so nothing is confirmed. Likely: "2+ tries" is offered (`player_try_scorer_over`), "winner with margin" is not. Nothing added to the pipeline; recommendation is to allow the docs host and do one cheap real check when 2027 prices are up.
+- **2026 season review**: `docs/reviews/2026-season.md` and a Telegram-sized `docs/reviews/2026-season-summary.txt`, both written by `python3 scripts/season_review.py --season 2026` from the repo's data only.
+- Tests: 145 pass (`python3 -m unittest discover tests`; needs selenium installed for the two scraper test files, as before).
+
 **2026-10-18 (no 0% chances)** — The bot could show a player who took the field at 0% (really 0.2-0.5%) because the model gave forwards almost nothing. In the 2026 backtest, players it put under 1% scored 5.7% of the time and 1-2% scored 7.2%. `xtry_model.MIN_TRY_CHANCE` now floors every try-scorer chance at 3% (still under what really happened, so it can't invent edges: a pick needs the bookie to be under 3% to gain from it). Calibration refitted (11 knots), backtest regenerated: Brier 0.1425 to 0.1421, top-three hit rate unchanged at 44.1%.
 
 **2026-10-18 (try-scorer calibration)** — The try-scorer chances above 20% are now pulled down to what such players really did (`xtry_model.calibrate_try_probability`, knots in `data/try_scorer_calibration.json`, fitted by `scripts/fit_try_calibration.py` from the 2026 backtest). It only ever lowers a chance and never touches anything under 20%: the backtest's low end looked too low only because it includes bench players the bot couldn't have known about, and raising longshots would invent edges. Check: fitted on rounds 1-21 and scored on 22-31 the Brier score improved 0.1418 to 0.1402; over the whole season 0.1467 to 0.1425. Players the bot gave 45%+ (it said 57%, 42% scored) now show about 46%. `normalise_match_xtry` keeps the old figure as `uncalibrated_probability`; the backtest file now has `try_scorer_calibration_before_fix`. Picks and stakes use the lower chances from the next run, so top edges shrink and the ranking may shuffle. The fit is on the same season it is reported on, so the 2026 backtest numbers are a little flattering; the out-of-sample check above is the honest one. Re-fit with `python3 scripts/fit_try_calibration.py --season <year>` after there is a lot more data (for example after round 5 next season).
@@ -59,7 +68,7 @@ Also this session: R17 scrape ran successfully via Job A (01:42 UTC 2026-07-03, 
 **Job A — completed-round stats + match results** (`weekly-update.yml`): runs Thursday mornings.
 - Scrapes player stats, validates, merges into `nrl_master.csv`.
 - Scrapes match results, validates, merges into `match_data_FINAL_fixed.csv`.
-- Extends `season_draw_2026.json` with a 2-round buffer.
+- Extends `season_draw_<season>.json` with a 2-round buffer (off-season: looks for next season's draw every week).
 - Any failure opens a GitHub Issue and leaves the file untouched.
 
 **Job B — team-list polling** (`team-list-polling.yml`):
@@ -100,14 +109,14 @@ Credentials (`CRONJOB_API_KEY`, `WORKFLOW_DISPATCH_TOKEN`, `RESEND_API_KEY`, `DI
 
 | File | Rows | Coverage | Status |
 |------|------|----------|--------|
-| `nrl_master.csv` | 5,927 | 2026, Rounds 1–21 | ✅ CURRENT (updated 2026-10-13 backfill session; this table had drifted out of sync with the per-round summaries below it since Round 17 — rows/rounds corrected) |
-| `match_data_FINAL_fixed.csv` | 1,197 | 2021–2026, through Round 21 | ✅ CURRENT (same correction) |
+| `nrl_master.csv` | 8,095 | 2026, Rounds 1–31 (whole season incl. finals) | ✅ CURRENT (checked 19 Dec 2026) |
+| `match_data_FINAL_fixed.csv` | 1,254 | 2021–2026, 2026 through Round 31 (Grand Final) | ✅ CURRENT (checked 19 Dec 2026) |
 | `historical_player_match_rows.csv` | 28,935 | 2021–2025, all rounds | ✅ Static — baselines only |
 | `historical_position_tpg_baseline.csv` | 50 | 2021–2025 by position/season | ✅ Static |
 | `historical_zcr_baseline.csv` | 170 | 2021–2025 by team/position | ✅ Static |
-| `team_aliases.json` | — | All 17 teams | ✅ Canonical standard locked |
+| `team_aliases.json` | — | All 17 clubs + Perth Bears (from 2027) | ✅ Canonical standard locked |
 | `position_aliases.json` | — | All positions | ✅ Canonical standard locked |
-| `season_draw_2026.json` | — | Rounds 17–19 | ✅ Auto-extended weekly |
+| `season_draw_<season>.json` | — | 2026: rounds 17–22 (earlier rounds use `scripts/bye_schedule_2026.json`) | ✅ One file per season, auto-extended weekly; the next season's file is created by itself |
 | `team_lists_current.csv` | — | R18 (current round) | ✅ Present |
 | `predictions_history/2026_round_18.json` | — | R18 predictions archive | ✅ Present — scoreable after R18 results merge |
 | `betting_decisions.json` | — | Latest decision engine output | ✅ Advisory |
@@ -118,7 +127,7 @@ Credentials (`CRONJOB_API_KEY`, `WORKFLOW_DISPATCH_TOKEN`, `RESEND_API_KEY`, `DI
 ## Outstanding Gaps (real, current)
 - [ ] `play_the_ball` scraper fix — P5 DIAG fires on R18 scrape; one-line `HEADER_MAP` addition once the log confirms the real header string
 - [x] `EXPECTED_BYES` in `merge_match_results_backfill.py` — this bullet was stale: that script already loads `scripts/bye_schedule.json` directly (see its own 2026-07-03 docstring note), which covers all of rounds 1–27. Confirmed during the 2026-10-13 backfill session. Real remaining gap: `bye_schedule.json` (and `validate_round.py`'s own `ALL_TEAMS`-vs-bye check) has NO entries for round 28+ (the 2026 finals) — see new bullet below.
-- [ ] **2026 finals (rounds 28–31) aren't validatable yet.** Confirmed on nrl.com's own draw page (2026-10-13) that Finals Week 1/2/3 and the Grand Final are rounds 28, 29, 30, 31 respectively, using the exact same `round=N` scrape path as every regular round. But `validate_round.py` and `merge_match_results_backfill.py` both check scraped row counts against a fixed bye list (`scripts/bye_schedule.json`, rounds 1–27 only) — finals rounds have a much smaller, ladder-dependent team count with no fixed bye list, so both checks will reject real finals data as-is. Needs a finals-aware validation path before `scripts/backfill_rounds.py` can process rounds 28–31.
+- [x] **Done (16 Oct 2026 for 2026; any season since 19 Dec 2026, see the top entry).** ~~2026 finals (rounds 28–31) aren't validatable yet.~~ Confirmed on nrl.com's own draw page (2026-10-13) that Finals Week 1/2/3 and the Grand Final are rounds 28, 29, 30, 31 respectively, using the exact same `round=N` scrape path as every regular round. But `validate_round.py` and `merge_match_results_backfill.py` both check scraped row counts against a fixed bye list (`scripts/bye_schedule.json`, rounds 1–27 only) — finals rounds have a much smaller, ladder-dependent team count with no fixed bye list, so both checks will reject real finals data as-is. Needs a finals-aware validation path before `scripts/backfill_rounds.py` can process rounds 28–31.
 - [ ] DUE WATCH has no injury-return modifier — pre-absence games count as recent form
 - [ ] Calibration map (Platt/isotonic on ledger history) — blocked until mid-2027 when enough scored rounds exist
 - [ ] `totals` (over/under) line-mismatch across bookmakers — confirmed real, still unsolved

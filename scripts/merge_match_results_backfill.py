@@ -48,43 +48,15 @@ import os
 import sys
 
 
-# REAL FIX 2026-07-03, per a full project audit: this used to be a
-# separate, hand-maintained bye dict, rounds 11-17 only -- and it had
-# genuinely drifted from reality: it claimed ZERO byes for Round 17
-# ("full 8-fixture round"), which is mathematically impossible (17 is
-# an odd number of teams; a "full round" always has one team on bye).
-# The real official schedule -- already correctly maintained in
-# scripts/bye_schedule.json for validate_round.py's own use, covering
-# ALL 27 rounds -- correctly has the Sharks on bye that round. This is
-# exactly the kind of two-copies-of-the-same-fact drift risk the
-# project's own standing principle warns against. Now loads that same
-# real file directly instead of keeping a second, competing copy.
-def _load_expected_byes():
-    with open("scripts/bye_schedule.json") as f:
-        raw = json.load(f)
-    return {int(k): v for k, v in raw.items() if not k.startswith("_")}
-
-
-EXPECTED_BYES = _load_expected_byes()
-
-# REAL FIX 2026-10-16, built as part of the finals backfill step: round
-# count check 4 below used to silently SKIP any round not covered by
-# bye_schedule.json (rounds 1-27 only) -- fine for a one-time regular-
-# season backfill, but it meant a finals round (28-31) got NO real
-# match-count check at all, just an unconditional pass. Which teams
-# reach the 2026 finals is ladder-dependent (no fixed bye list is
-# possible), but how many MATCHES each finals week has is fixed every
-# year -- so finals rounds get their own expected-count table instead
-# of silently skipping the check. Source: nrl.com's own 2026 draw,
-# confirmed during the regular-season backfill (see STATUS.md,
-# 2026-10-13 session) and scripts/validate_round.py's matching
-# FINALS_TEAM_COUNTS (team count here is just that table halved).
-FINALS_MATCH_COUNTS = {
-    28: 4,  # Finals Week 1 (8 teams)
-    29: 2,  # Finals Week 2 / Semi Finals (4 teams)
-    30: 2,  # Finals Week 3 / Preliminary Finals (4 teams)
-    31: 1,  # Grand Final (2 teams)
-}
+# How many matches a round should have now comes from scripts/season_draw.py,
+# per season (19 Dec 2026): the season's draw, else a hand-made bye list (only
+# 2026 has one, scripts/bye_schedule_2026.json), else for the four finals
+# rounds a fixed count (4, 2, 2, 1 matches). Before this the 2026 bye list and
+# "17 teams" were written in here, so 2027 (18 teams) would have failed.
+# History: 2026-07-03 this stopped keeping its own drifted copy of the bye
+# list; 2026-10-16 finals rounds got a match-count check instead of none.
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import season_draw  # noqa: E402
 
 MASTER_FIELDNAMES_ORIGINAL = [
     "season", "league", "round", "date", "time", "home_team", "home_score",
@@ -118,7 +90,8 @@ def load_backfill_files(backfill_dir):
     return all_rows
 
 
-def validate(rows, team_aliases, existing_master_rows):
+def validate(rows, team_aliases, existing_master_rows, data_dir=season_draw.DATA_DIR,
+             scripts_dir=season_draw.SCRIPTS_DIR):
     """
     Real validation -- returns (passed, problems). NEVER mutates rows
     or guesses a fix; every real problem found here blocks the merge
@@ -175,33 +148,33 @@ def validate(rows, team_aliases, existing_master_rows):
                 problems.append(f"Round {r['round']}: real {field} value '{r[field]}' is not a "
                                  f"valid integer for {r['home_team']} v {r['away_team']}.")
 
-    # Check 4: real per-round count cross-check against the known bye schedule
+    # Check 4: per-round match count against the season's draw / bye list / finals week
     rows_by_round = {}
     for r in rows:
-        rows_by_round.setdefault(int(r["round"]), []).append(r)
-    for round_num, round_rows in rows_by_round.items():
-        expected_byes = EXPECTED_BYES.get(round_num)
-        if expected_byes is not None:
-            expected_count = (17 - len(expected_byes)) // 2
-            if len(round_rows) != expected_count:
-                problems.append(
-                    f"Round {round_num}: real row count ({len(round_rows)}) does not match "
-                    f"the real expected count ({expected_count}) given the known bye schedule "
-                    f"({expected_byes}). File may have been edited or scraped incompletely."
-                )
-        elif round_num in FINALS_MATCH_COUNTS:
-            expected_count = FINALS_MATCH_COUNTS[round_num]
-            if len(round_rows) != expected_count:
-                problems.append(
-                    f"Round {round_num}: real row count ({len(round_rows)}) does not match "
-                    f"the expected finals match count ({expected_count}) for this finals "
-                    f"week. File may have been edited or scraped incompletely."
-                )
+        rows_by_round.setdefault((int(r["season"]), int(r["round"])), []).append(r)
+    for (season, round_num), round_rows in sorted(rows_by_round.items()):
+        expectation = season_draw.expected_round(season, round_num, data_dir=data_dir, scripts_dir=scripts_dir)
+        if expectation is None:
+            problems.append(
+                f"Round {round_num} ({season}): no known expected match count -- not in the "
+                f"{season} draw, no bye list covers it, and it isn't a finals round. "
+                f"Refusing to guess at validity."
+            )
+            continue
+        expected_count = expectation["match_count"]
+        if len(round_rows) == expected_count:
+            continue
+        if expectation["teams"] is None:
+            problems.append(
+                f"Round {round_num}: real row count ({len(round_rows)}) does not match "
+                f"the expected finals match count ({expected_count}) for this finals "
+                f"week. File may have been edited or scraped incompletely."
+            )
         else:
             problems.append(
-                f"Round {round_num}: no known expected match count -- not a regular-season "
-                f"round covered by bye_schedule.json, nor a recognised finals round in "
-                f"FINALS_MATCH_COUNTS. Refusing to guess at validity."
+                f"Round {round_num}: real row count ({len(round_rows)}) does not match "
+                f"the real expected count ({expected_count}) per {expectation['source']}. "
+                f"File may have been edited or scraped incompletely."
             )
 
     return len(problems) == 0, problems
@@ -258,8 +231,7 @@ def main():
     before, after = merge(new_rows, args.master)
     print(f"Real merge SUCCESSFUL: {args.master} grew from {before} to {after} rows "
           f"({after - before} real new rows added).")
-    print("\nNext: re-run generate_predictions.py against this updated real data, "
-          "since Elo ratings/h2h/form are all now genuinely current through Round 16.")
+    print("\nNext: re-run generate_predictions.py against this updated real data.")
 
 
 if __name__ == "__main__":

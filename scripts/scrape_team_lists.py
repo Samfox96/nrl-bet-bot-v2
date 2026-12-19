@@ -100,7 +100,10 @@ def run(round_num, kickoffs, page_text, output_path, now=None, hours_before=1):
     for k in in_window_matches:
         print(f"  {k['home_team']} v {k['away_team']} -- kickoff {k['kickoff_aest']}")
 
-    rows = parse_team_list_page(page_text, round_num=round_num)
+    # The season is the matches' own year (an NRL season never crosses New
+    # Year); it used to default to 2026, which would have mislabelled 2027.
+    season = in_window_matches[0]["kickoff_aest"].year
+    rows = parse_team_list_page(page_text, round_num=round_num, season=season)
     if not rows:
         print("Team-list page found but zero player rows parsed -- "
               "page structure may have changed. Not writing output.")

@@ -59,7 +59,7 @@ data/
   historical_*.csv                        # Static baselines (2021-2025)
   team_aliases.json                       # CANONICAL team names — always use this
   position_aliases.json                   # CANONICAL position codes — always use this
-  season_draw_2026.json                   # Fixture schedule (auto-extended)
+  season_draw_<season>.json               # Fixture schedule per season (auto-extended; next season picked up by itself)
   team_lists_current.csv                  # Latest team lists
   predictions_current.json                # Latest round's predictions
   predictions_history/                    # Immutable per-round archives
@@ -82,6 +82,9 @@ scripts/
   score_predictions.py                    # Accuracy ledger + Brier scores
   send_predictions_digest.py              # Email digest
   due_flags_v2.py                         # DUE WATCH composite scoring
+  season_draw.py                          # Which teams play a round, any season (draw / bye list / finals count)
+  season_status.py                        # Season on, over or starting; next season and round
+  season_review.py                        # End-of-season review -> docs/reviews/<season>-season.md
 
 .github/workflows/
   weekly-update.yml                       # Job A: Thursday stats + results scrape

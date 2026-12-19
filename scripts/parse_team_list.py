@@ -93,7 +93,7 @@ def _is_profile(tag):
     return "team-list-profile" in classes
 
 
-def parse_team_list_page(page_html, round_num, season=2026):
+def parse_team_list_page(page_html, round_num, season):
     """
     Returns a list of dicts, one per player: player_name, team, opponent,
     position, jersey_number, round, season. Empty roster slots (a team
@@ -164,7 +164,7 @@ if __name__ == "__main__":
     with open("real_team_list_response.html") as f:
         html = f.read()
 
-    rows = parse_team_list_page(html, round_num=16)
+    rows = parse_team_list_page(html, round_num=16, season=2026)
     print(f"Parsed {len(rows)} player rows (expect roughly 266, per real data)")
 
     teams_seen = sorted(set(r["team"] for r in rows))

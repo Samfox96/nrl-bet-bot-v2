@@ -1,0 +1,13 @@
+NRL 2026 season review
+Premiers: Sydney Roosters, 19-18 over Knights in the GF.
+Minor premiers: Penrith Panthers (42 pts). Spoon: Dragons.
+Best attack: Warriors 30.3 pts/game. Best defence: Panthers 14.5 conceded.
+Top try scorer: Alex Johnston (Rabbitohs) 30.
+Longest win streak: Roosters, 8 in a row.
+Home teams won 55% (neutral grounds left out).
+Biggest upset: Wests Tigers beat Roosters 25-24 (round 25), bot gave them 10%.
+Bot, replayed: 125/213 winners (59%), margins off by 15 pts.
+xTry: its top 3 per match scored 44% v 19% for an average player: a useful ranking; top-end chances recalibrated in Oct.
+Real prices were only saved for rounds 18-19, so the money side is still unproven.
+For 2027: save prices from round 1, give early rounds last season's player data, retune margins.
+Full review: docs/reviews/2026-season.md

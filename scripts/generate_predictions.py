@@ -412,7 +412,7 @@ def _rows_to_team_list_lookup(rows):
     return lookup
 
 
-def fetch_real_team_list_live(round_num, season=2026):
+def fetch_real_team_list_live(round_num, season):
     """
     REAL LIVE FALLBACK added 2026-06-24, per Sam's explicit request:
     "the info should always be there" -- confirmed real and current via
@@ -482,7 +482,7 @@ def fetch_real_team_list_live(round_num, season=2026):
         return None
 
 
-def get_real_team_list(team_list_csv_path, round_num, season=2026):
+def get_real_team_list(team_list_csv_path, round_num, season):
     """
     Real, combined resolution order, per Sam's explicit 2026-06-24
     request: try Job B's committed CSV first (the normal, expected real
@@ -727,15 +727,14 @@ def generate_round_predictions(season, up_to_round, the_odds_api_key, data_dir="
     master_rows = baselines["master_rows"]
     team_aliases = baselines["team_aliases"]
 
-    season_draw = load_json(f"{data_dir}/season_draw_2026.json")
+    draw_file = f"{data_dir}/season_draw_{season}.json"  # one draw per season (19 Dec 2026)
+    season_draw = load_json(draw_file) if os.path.exists(draw_file) else {"rounds": {}}
     round_key = str(up_to_round)
     if round_key not in season_draw.get("rounds", {}):
         raise ValueError(
-            f"Round {up_to_round} not found in season_draw_2026.json's real "
-            f"fixture list -- confirm the draw file actually covers this "
-            f"round before running (it's confirmed to only cover rounds "
-            f"17-18 as of 2026-06-24; extend it before using this for a "
-            f"later round)."
+            f"Round {up_to_round} not found in {draw_file}'s real "
+            f"fixture list -- the weekly update extends it two rounds ahead "
+            f"(extend_season_draw.py); run that for this round first."
         )
     fixtures = season_draw["rounds"][round_key]["fixtures"]
 

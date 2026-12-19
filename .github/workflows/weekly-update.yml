@@ -60,6 +60,7 @@ jobs:
     outputs:
       state: ${{ steps.s.outputs.state }}
       last_round: ${{ steps.s.outputs.last_round }}
+      next_season: ${{ steps.s.outputs.next_season }}
       reason: ${{ steps.s.outputs.reason }}
     steps:
       - name: Check out repo
@@ -83,6 +84,10 @@ jobs:
       # multiple real sources 2026-06-24) -- the && short-circuits
       # before ever touching .inputs on a non-dispatch trigger.
       RESEND_ROUND: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.resend_digest_for_round || '' }}
+      # The season of the round being scraped (19 Dec 2026: no more 2026 written into this file). A resend is
+      # for a round already merged, so it uses the latest season in the data instead.
+      SEASON: ${{ needs.season.outputs.next_season }}
+      RESEND_SEASON: ${{ needs.season.outputs.season }}
 
     steps:
       - name: Check out repo
@@ -130,7 +135,7 @@ jobs:
           # under bash before trusting it.
           NEXT_ROUND=$(python3 scripts/season_status.py --next-round)  # per season, not across all seasons
           echo "round=$NEXT_ROUND" >> "$GITHUB_OUTPUT"
-          echo "Next round to scrape: $NEXT_ROUND"
+          echo "Next round to scrape: $NEXT_ROUND of $SEASON"
 
       - name: Run scraper for next round
         id: scrape
@@ -140,6 +145,7 @@ jobs:
           mkdir -p data/pending
           python3 scripts/nrl_update_single_round.py \
             --round "${{ steps.next_round.outputs.round }}" \
+            --season "$SEASON" \
             --output "data/pending/nrl_round_${{ steps.next_round.outputs.round }}_new.csv"
 
       - name: Upload debug screenshots (only if scraper had trouble)
@@ -175,7 +181,7 @@ jobs:
         if: env.RESEND_ROUND == '' && steps.scrape.outcome == 'success'
         continue-on-error: true
         run: |
-          python3 scripts/merge_round.py
+          python3 scripts/merge_round.py --season "$SEASON" --round "${{ steps.next_round.outputs.round }}"
 
       - name: Commit changes (only runs if merge succeeded)
         if: env.RESEND_ROUND == '' && steps.validate_merge.outcome == 'success'
@@ -226,7 +232,7 @@ jobs:
           mkdir -p data/pending_match_results
           python3 scripts/scrape_match_results.py \
             --round "${{ steps.next_round.outputs.round }}" \
-            --season 2026 \
+            --season "$SEASON" \
             --output "data/pending_match_results/match_results_round_${{ steps.next_round.outputs.round }}_backfill.csv"
         # Real output filename deliberately matches
         # merge_match_results_backfill.py's own real glob pattern
@@ -280,7 +286,7 @@ jobs:
         continue-on-error: true
         run: |
           python3 scripts/score_predictions.py \
-            --season 2026 \
+            --season "$SEASON" \
             --round "${{ steps.next_round.outputs.round }}" \
             --data-dir data
 
@@ -302,7 +308,7 @@ jobs:
         continue-on-error: true
         run: |
           python3 scripts/score_picks.py \
-            --season 2026 \
+            --season "$SEASON" \
             --round "${{ steps.next_round.outputs.round }}" \
             --data-dir data
 
@@ -348,7 +354,7 @@ jobs:
                 `team-name variant not yet in team_aliases.json, or a real round/bye-count `,
                 `mismatch against the known schedule in merge_match_results_backfill.py's `,
                 `EXPECTED_BYES dict (which covers rounds 11-17 currently -- extend it `,
-                `for later rounds, same as season_draw_2026.json needs extending via `,
+                `for later rounds, same as the season's draw file needs extending via `,
                 `extend_season_draw.py).`
               ].join('\n'),
               labels: ['needs-review', 'automation']
@@ -386,43 +392,28 @@ jobs:
         if: env.RESEND_ROUND == ''
         continue-on-error: true
         run: |
-          TARGET_ROUND=$(( ${{ steps.next_round.outputs.round }} + 2 ))
-          echo "Real target: season_draw_2026.json should cover through round $TARGET_ROUND"
-          CURRENT_MAX=$(python3 -c "import json; d = json.load(open('data/season_draw_2026.json')); rounds = [int(r) for r in d['rounds'].keys()]; print(max(rounds) if rounds else 0)")
-          echo "Real current max round covered: $CURRENT_MAX"
-          if [ "$CURRENT_MAX" -ge "$TARGET_ROUND" ]; then
-            echo "Real season_draw_2026.json already covers far enough ahead -- nothing to do."
+          # One draw file per season (19 Dec 2026): data/season_draw_<season>.json, created if missing.
+          # Fills in the next two rounds that are missing, never past the Grand Final; a finals round
+          # that isn't decided yet is skipped quietly by extend_season_draw.py.
+          NEXT=${{ steps.next_round.outputs.round }}
+          MISSING=$(python3 scripts/season_draw.py missing-rounds --season "$SEASON" --from $((NEXT + 1)) --to $((NEXT + 2)))
+          if [ -z "$MISSING" ]; then
+            echo "The $SEASON draw already covers far enough ahead -- nothing to do."
             exit 0
           fi
-          # REAL BUG FOUND AND FIXED 2026-06-25, caught by directly
-          # testing this loop with a simulated mid-loop failure before
-          # ever shipping it: bash's `while` loop does NOT propagate a
-          # single iteration's non-zero exit code out of the loop --
-          # the script would silently continue past a real failed
-          # round and exit 0 (success) anyway, since only the LAST
-          # command's exit code matters by default. That would have
-          # caused a real partial extension to be committed and
-          # reported as a clean success, masking a genuine failure.
-          # Fixed: track failures explicitly in ANY_FAILED, still
-          # attempt every real round (so one bad round doesn't block
-          # later ones that might genuinely succeed), but exit non-zero
-          # at the end if anything failed.
+          # Track failures explicitly: a bash loop only returns the last command's exit code (bug found
+          # 2026-06-25), so one failed round must still turn this step red after trying the rest.
           ANY_FAILED=0
-          NEXT_TO_ADD=$((CURRENT_MAX + 1))
-          while [ "$NEXT_TO_ADD" -le "$TARGET_ROUND" ]; do
-            echo "Real extending season_draw_2026.json: round $NEXT_TO_ADD"
-            if ! python3 scripts/extend_season_draw.py \
-              --round "$NEXT_TO_ADD" \
-              --season 2026 \
-              --season-draw data/season_draw_2026.json \
-              --team-aliases data/team_aliases.json; then
-              echo "WARNING: real extension FAILED for round $NEXT_TO_ADD -- continuing to attempt later rounds, but this run will be reported as a real failure."
+          for R in $MISSING; do
+            echo "Extending the $SEASON draw: round $R"
+            if ! python3 scripts/extend_season_draw.py --round "$R" --season "$SEASON" \
+                --team-aliases data/team_aliases.json; then
+              echo "WARNING: extension FAILED for round $R -- trying the rest, but this run will be reported as a failure."
               ANY_FAILED=1
             fi
-            NEXT_TO_ADD=$((NEXT_TO_ADD + 1))
           done
           if [ "$ANY_FAILED" -eq 1 ]; then
-            echo "Real failure occurred during this run -- exiting non-zero so the failure issue step fires."
+            echo "A real failure occurred during this run -- exiting non-zero so the failure issue step fires."
             exit 1
           fi
 
@@ -431,8 +422,8 @@ jobs:
         run: |
           git config user.name "nrl-bot-automation"
           git config user.email "actions@github.com"
-          git add data/season_draw_2026.json
-          git commit -m "Auto-extend season_draw_2026.json (buffer ahead of round ${{ steps.next_round.outputs.round }})" || echo "Nothing to commit"
+          git add "data/season_draw_${SEASON}.json"
+          git commit -m "Auto-extend season_draw_${SEASON}.json (buffer ahead of round ${{ steps.next_round.outputs.round }})" || echo "Nothing to commit"
           git push
 
       - name: Open issue on failure (season draw extension)
@@ -445,12 +436,12 @@ jobs:
               repo: context.repo.repo,
               title: `Season draw extension failed (round ${{ steps.next_round.outputs.round }} + buffer)`,
               body: [
-                `The automated season_draw_2026.json extension failed this week.`,
+                `The automated extension of data/season_draw_${process.env.SEASON}.json failed this week.`,
                 ``,
                 `**This is a real, genuine risk for NEXT week's predictions run** -- `,
                 `if the real buffer runs out before this is fixed, generate-predictions.yml `,
                 `will fail outright (due_flags_v2.py and generate_predictions.py both raise `,
-                `a real, loud error if the round they need isn't in season_draw_2026.json).`,
+                `a real, loud error if the round they need isn't in the season's draw file).`,
                 ``,
                 `Check the workflow run log for the real error:`,
                 `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`,
@@ -508,12 +499,12 @@ jobs:
           digest = build_digest(
               'data/nrl_master.csv',
               round_num=round_num,
-              season=2026,
+              season=int('${{ env.SEASON }}'),
               team_aliases_path='data/team_aliases.json',
               position_aliases_path='data/position_aliases.json',
               zcr_baseline_path='data/historical_zcr_baseline.csv',
               position_tpg_baseline_path='data/historical_position_tpg_baseline.csv',
-              season_draw_path='data/season_draw_2026.json',
+              season_draw_path=None,  # data/season_draw_<season>.json
               historical_player_match_rows_path='data/historical_player_match_rows.csv',
           )
           to_email = '${{ secrets.DIGEST_TO_EMAIL }}'.strip()
@@ -594,12 +585,12 @@ jobs:
           digest = build_digest(
               'data/nrl_master.csv',
               round_num=round_num,
-              season=2026,
+              season=int('${{ env.RESEND_SEASON }}'),
               team_aliases_path='data/team_aliases.json',
               position_aliases_path='data/position_aliases.json',
               zcr_baseline_path='data/historical_zcr_baseline.csv',
               position_tpg_baseline_path='data/historical_position_tpg_baseline.csv',
-              season_draw_path='data/season_draw_2026.json',
+              season_draw_path=None,  # data/season_draw_<season>.json
               historical_player_match_rows_path='data/historical_player_match_rows.csv',
           )
           to_email = '${{ secrets.DIGEST_TO_EMAIL }}'.strip()
@@ -661,27 +652,83 @@ jobs:
 
   # Between seasons: nothing to scrape, so say so and report in. Studio OS gets a normal heartbeat marked
   # off-season (its "same round three runs in a row" alarm is skipped) and Healthchecks is pinged, so a run that
-  # never happens is still caught. If the next season is close (1 Feb) and the bot still has no new-season setup,
-  # the run goes red instead of staying quiet: that would be the silent failure this bot has had before.
+  # never happens is still caught.
+  # 19 Dec 2026: it also looks for next season's draw on nrl.com every week (rounds 1 and 2, refreshed so kickoff
+  # times are picked up once nrl.com publishes them) and commits data/season_draw_<next season>.json. Once round 1
+  # is in the draw, season_status.py moves the jobs on to the new season by itself: team lists and predictions
+  # start the week before round 1, the stats scrape once round 1 has been played. If it is 1 Feb and next
+  # season's draw still isn't in, the run goes red instead of staying quiet.
   off-season:
     needs: season
     if: needs.season.outputs.state != 'in_season' && github.event.inputs.force_run != 'true' && github.event.inputs.resend_digest_for_round == ''
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 20
     env:
       HEARTBEAT_URL: ${{ secrets.STUDIO_OS_HEARTBEAT_URL }}
       HEARTBEAT_SECRET: ${{ secrets.STUDIO_OS_HEARTBEAT_SECRET }}
       HEALTHCHECKS_URL: ${{ secrets.HEALTHCHECKS_NRL_URL }}
-      STATE: ${{ needs.season.outputs.state }}
       ROUND: ${{ needs.season.outputs.last_round }}
-      REASON: ${{ needs.season.outputs.reason }}
+      NEXT_SEASON: ${{ needs.season.outputs.next_season }}
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     steps:
+      - name: Check out repo
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install pandas selenium webdriver-manager beautifulsoup4
+
+      - name: Install Chrome
+        uses: browser-actions/setup-chrome@v1
+
+      - name: Look for next season's draw on nrl.com
+        id: pickup
+        continue-on-error: true
+        run: |
+          [ -n "$NEXT_SEASON" ] || { echo "No next season worked out; nothing to look for."; exit 0; }
+          FAILED=0
+          for R in 1 2; do
+            python3 scripts/extend_season_draw.py --round "$R" --season "$NEXT_SEASON" \
+              --team-aliases data/team_aliases.json --quiet-if-unpublished --require-season-evidence || FAILED=1
+          done
+          if [ "$FAILED" -eq 1 ]; then
+            echo "::warning::Couldn't read nrl.com's $NEXT_SEASON draw page this week (see the log). The 1 Feb check catches it if this keeps happening."
+            exit 1
+          fi
+
+      - name: Commit next season's draw (only if it changed)
+        run: |
+          FILE="data/season_draw_${NEXT_SEASON}.json"
+          if [ -n "$NEXT_SEASON" ] && [ -f "$FILE" ]; then
+            git config user.name "nrl-bot-automation"
+            git config user.email "actions@github.com"
+            git add "$FILE"
+            if git diff --staged --quiet; then
+              echo "No change to $FILE."
+            else
+              git commit -m "Pick up the $NEXT_SEASON draw from nrl.com (rounds 1-2)"
+              git push
+            fi
+          else
+            echo "No $NEXT_SEASON draw published yet."
+          fi
+
+      - name: Work out the season state again
+        id: s
+        run: python3 scripts/season_status.py | tee -a "$GITHUB_OUTPUT"
+
       - name: Report in (off-season)
+        env:
+          STATE: ${{ steps.s.outputs.state }}
+          REASON: ${{ steps.s.outputs.reason }}
         run: |
           set +e
           echo "$REASON"
-          OK=true; [ "$STATE" = "off_season" ] || OK=false
+          OK=true; [ "$STATE" = "off_season_overdue" ] && OK=false
           if [ -n "$HEARTBEAT_URL" ] && [ -n "$HEARTBEAT_SECRET" ] && [ -n "$ROUND" ]; then
             curl -sS --max-time 20 -X POST "$HEARTBEAT_URL" \
               -H "x-heartbeat-secret: $HEARTBEAT_SECRET" -H 'content-type: application/json' \
@@ -690,13 +737,15 @@ jobs:
           else
             echo "Studio OS heartbeat not set up; skipping."
           fi
-          if [ "$STATE" = "off_season" ] && [ -n "$HEALTHCHECKS_URL" ]; then
+          if [ "$OK" = "true" ] && [ -n "$HEALTHCHECKS_URL" ]; then
             curl -fsS --max-time 10 --retry 3 "$HEALTHCHECKS_URL" > /dev/null && echo "Pinged Healthchecks." || echo "Couldn't ping Healthchecks."
           fi
           exit 0
 
       - name: Go red if the new season is close and the bot is not ready
-        if: needs.season.outputs.state == 'off_season_overdue'
+        if: steps.s.outputs.state == 'off_season_overdue'
+        env:
+          REASON: ${{ steps.s.outputs.reason }}
         run: |
-          echo "::error::$REASON. Do the \"Pick up each new season's draw by itself\" job."
+          echo "::error::$REASON. See the \"Look for next season's draw\" step: nrl.com may have changed its draw page, or a club name may need adding to data/team_aliases.json."
           exit 1

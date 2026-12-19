@@ -41,6 +41,7 @@ jobs:
     outputs:
       state: ${{ steps.s.outputs.state }}
       last_round: ${{ steps.s.outputs.last_round }}
+      next_season: ${{ steps.s.outputs.next_season }}
       reason: ${{ steps.s.outputs.reason }}
     steps:
       - name: Check out repo
@@ -52,7 +53,8 @@ jobs:
 
   schedule-triggers:
     needs: season
-    if: github.event_name != 'schedule' || needs.season.outputs.state == 'in_season'
+    # season_starting (19 Dec 2026): a new season's round 1 is within a week, so its team lists and kickoffs count.
+    if: github.event_name != 'schedule' || needs.season.outputs.state == 'in_season' || needs.season.outputs.state == 'season_starting'
     runs-on: ubuntu-latest
     timeout-minutes: 10
 

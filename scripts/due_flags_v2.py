@@ -324,9 +324,9 @@ def build_due_watch(master_rows, season, up_to_round, team_aliases, position_ali
     round_key = str(up_to_round)
     if round_key not in season_draw["rounds"]:
         raise KeyError(
-            f"No draw data for round {up_to_round} in season_draw_2026.json. "
+            f"No draw data for round {up_to_round} in season_draw_{season}.json. "
             f"This file currently covers rounds: {list(season_draw['rounds'].keys())}. "
-            f"Extend it with the next rounds from the official NRL draw PDF."
+            f"Extend it with scripts/extend_season_draw.py."
         )
     fixtures = season_draw["rounds"][round_key]["fixtures"]
     opponent_of = {}
