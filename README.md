@@ -82,6 +82,9 @@ scripts/
   score_predictions.py                    # Accuracy ledger + Brier scores
   send_predictions_digest.py              # Email digest
   due_flags_v2.py                         # DUE WATCH composite scoring
+  season_draw.py                          # Which teams play a round, any season (draw / bye list / finals count)
+  season_status.py                        # Season on, over or starting; next season and round
+  season_review.py                        # End-of-season review -> docs/reviews/<season>-season.md
 
 .github/workflows/
   weekly-update.yml                       # Job A: Thursday stats + results scrape
