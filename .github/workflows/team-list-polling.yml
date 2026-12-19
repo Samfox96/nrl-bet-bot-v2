@@ -105,6 +105,7 @@ jobs:
     outputs:
       state: ${{ steps.s.outputs.state }}
       last_round: ${{ steps.s.outputs.last_round }}
+      next_season: ${{ steps.s.outputs.next_season }}
       reason: ${{ steps.s.outputs.reason }}
     steps:
       - name: Check out repo
@@ -116,7 +117,8 @@ jobs:
 
   poll-team-lists:
     needs: season
-    if: github.event_name != 'schedule' || needs.season.outputs.state == 'in_season'
+    # season_starting (19 Dec 2026): a new season's round 1 is within a week, so its team lists and kickoffs count.
+    if: github.event_name != 'schedule' || needs.season.outputs.state == 'in_season' || needs.season.outputs.state == 'season_starting'
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
@@ -188,7 +190,7 @@ jobs:
           # the fixture as "Home Team v Away Team" in the workflow inputs
           # when it creates the trigger -- read it from the environment
           # variable set by the dispatching job, which uses the fixture
-          # label from season_draw_2026.json. Falls back to no-op if
+          # label from the team-list page (season = the match year). Falls back to no-op if
           # inputs aren't present (e.g. a manual dispatch without them).
           FIXTURE="${{ github.event.inputs.fixture }}"
           ROUND="${{ github.event.inputs.round }}"

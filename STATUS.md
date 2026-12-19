@@ -59,7 +59,7 @@ Also this session: R17 scrape ran successfully via Job A (01:42 UTC 2026-07-03, 
 **Job A — completed-round stats + match results** (`weekly-update.yml`): runs Thursday mornings.
 - Scrapes player stats, validates, merges into `nrl_master.csv`.
 - Scrapes match results, validates, merges into `match_data_FINAL_fixed.csv`.
-- Extends `season_draw_2026.json` with a 2-round buffer.
+- Extends `season_draw_<season>.json` with a 2-round buffer (off-season: looks for next season's draw every week).
 - Any failure opens a GitHub Issue and leaves the file untouched.
 
 **Job B — team-list polling** (`team-list-polling.yml`):
@@ -100,14 +100,14 @@ Credentials (`CRONJOB_API_KEY`, `WORKFLOW_DISPATCH_TOKEN`, `RESEND_API_KEY`, `DI
 
 | File | Rows | Coverage | Status |
 |------|------|----------|--------|
-| `nrl_master.csv` | 5,927 | 2026, Rounds 1–21 | ✅ CURRENT (updated 2026-10-13 backfill session; this table had drifted out of sync with the per-round summaries below it since Round 17 — rows/rounds corrected) |
-| `match_data_FINAL_fixed.csv` | 1,197 | 2021–2026, through Round 21 | ✅ CURRENT (same correction) |
+| `nrl_master.csv` | 8,095 | 2026, Rounds 1–31 (whole season incl. finals) | ✅ CURRENT (checked 19 Dec 2026) |
+| `match_data_FINAL_fixed.csv` | 1,254 | 2021–2026, 2026 through Round 31 (Grand Final) | ✅ CURRENT (checked 19 Dec 2026) |
 | `historical_player_match_rows.csv` | 28,935 | 2021–2025, all rounds | ✅ Static — baselines only |
 | `historical_position_tpg_baseline.csv` | 50 | 2021–2025 by position/season | ✅ Static |
 | `historical_zcr_baseline.csv` | 170 | 2021–2025 by team/position | ✅ Static |
-| `team_aliases.json` | — | All 17 teams | ✅ Canonical standard locked |
+| `team_aliases.json` | — | All 17 clubs + Perth Bears (from 2027) | ✅ Canonical standard locked |
 | `position_aliases.json` | — | All positions | ✅ Canonical standard locked |
-| `season_draw_2026.json` | — | Rounds 17–19 | ✅ Auto-extended weekly |
+| `season_draw_<season>.json` | — | 2026: rounds 17–22 (earlier rounds use `scripts/bye_schedule_2026.json`) | ✅ One file per season, auto-extended weekly; the next season's file is created by itself |
 | `team_lists_current.csv` | — | R18 (current round) | ✅ Present |
 | `predictions_history/2026_round_18.json` | — | R18 predictions archive | ✅ Present — scoreable after R18 results merge |
 | `betting_decisions.json` | — | Latest decision engine output | ✅ Advisory |
@@ -118,7 +118,7 @@ Credentials (`CRONJOB_API_KEY`, `WORKFLOW_DISPATCH_TOKEN`, `RESEND_API_KEY`, `DI
 ## Outstanding Gaps (real, current)
 - [ ] `play_the_ball` scraper fix — P5 DIAG fires on R18 scrape; one-line `HEADER_MAP` addition once the log confirms the real header string
 - [x] `EXPECTED_BYES` in `merge_match_results_backfill.py` — this bullet was stale: that script already loads `scripts/bye_schedule.json` directly (see its own 2026-07-03 docstring note), which covers all of rounds 1–27. Confirmed during the 2026-10-13 backfill session. Real remaining gap: `bye_schedule.json` (and `validate_round.py`'s own `ALL_TEAMS`-vs-bye check) has NO entries for round 28+ (the 2026 finals) — see new bullet below.
-- [ ] **2026 finals (rounds 28–31) aren't validatable yet.** Confirmed on nrl.com's own draw page (2026-10-13) that Finals Week 1/2/3 and the Grand Final are rounds 28, 29, 30, 31 respectively, using the exact same `round=N` scrape path as every regular round. But `validate_round.py` and `merge_match_results_backfill.py` both check scraped row counts against a fixed bye list (`scripts/bye_schedule.json`, rounds 1–27 only) — finals rounds have a much smaller, ladder-dependent team count with no fixed bye list, so both checks will reject real finals data as-is. Needs a finals-aware validation path before `scripts/backfill_rounds.py` can process rounds 28–31.
+- [x] **Done (16 Oct 2026 for 2026; any season since 19 Dec 2026, see the top entry).** ~~2026 finals (rounds 28–31) aren't validatable yet.~~ Confirmed on nrl.com's own draw page (2026-10-13) that Finals Week 1/2/3 and the Grand Final are rounds 28, 29, 30, 31 respectively, using the exact same `round=N` scrape path as every regular round. But `validate_round.py` and `merge_match_results_backfill.py` both check scraped row counts against a fixed bye list (`scripts/bye_schedule.json`, rounds 1–27 only) — finals rounds have a much smaller, ladder-dependent team count with no fixed bye list, so both checks will reject real finals data as-is. Needs a finals-aware validation path before `scripts/backfill_rounds.py` can process rounds 28–31.
 - [ ] DUE WATCH has no injury-return modifier — pre-absence games count as recent form
 - [ ] Calibration map (Platt/isotonic on ledger history) — blocked until mid-2027 when enough scored rounds exist
 - [ ] `totals` (over/under) line-mismatch across bookmakers — confirmed real, still unsolved

@@ -285,7 +285,7 @@ def build_digest(master_csv_path, round_num, season,
                   position_aliases_path="data/position_aliases.json",
                   zcr_baseline_path="data/historical_zcr_baseline.csv",
                   position_tpg_baseline_path="data/historical_position_tpg_baseline.csv",
-                  season_draw_path="data/season_draw_2026.json",
+                  season_draw_path=None,
                   historical_player_match_rows_path="data/historical_player_match_rows.csv"):
     """
     Top-level entry point. Returns a dict with all digest sections, ready
@@ -327,7 +327,9 @@ def build_digest(master_csv_path, round_num, season,
     position_aliases = load_json(position_aliases_path)["aliases"]
     zcr_baseline = load_csv(zcr_baseline_path)
     position_tpg_baseline = load_csv(position_tpg_baseline_path)
-    season_draw = load_json(season_draw_path)
+    # One draw file per season (19 Dec 2026); a missing file just means no DUE WATCH this week.
+    season_draw_path = season_draw_path or f"data/season_draw_{season}.json"
+    season_draw = load_json(season_draw_path) if os.path.exists(season_draw_path) else {"rounds": {}}
 
     round_rows = [r for r in master_rows if r["round"] == str(round_num) and r["season"] == str(season)]
 
@@ -385,9 +387,8 @@ def build_digest(master_csv_path, round_num, season,
             weighted_league_tpg_by_position=weighted_tpg,
         )
     except KeyError as e:
-        # season_draw_2026.json doesn't cover this round yet (it's
-        # extended manually as the season progresses -- see that file's
-        # own header comment). Missing draw data for an upcoming round
+        # The season's draw doesn't cover this round yet (it's extended
+        # two rounds ahead each week by extend_season_draw.py). Missing draw data for an upcoming round
         # should not break the WHOLE digest -- the other sections are
         # still real and useful even without DUE WATCH this one week.
         due_watch = []

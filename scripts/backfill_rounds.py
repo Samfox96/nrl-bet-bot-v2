@@ -58,6 +58,12 @@ validation branch is chosen automatically from the round number by the
 two scripts above, so passing it is optional, not required, for a
 finals round to backfill correctly.
 
+PER SEASON (19 Dec 2026): both checks now ask scripts/season_draw.py, which
+uses the season's draw, else that season's hand-made bye list, else the
+finals count -- so any season works, not just 2026. --season defaults to the
+season of the next round, and the season is passed on to the scraper and to
+merge_round.py.
+
 Usage:
     # Regular season, explicit range:
     python3 scripts/backfill_rounds.py --start-round 21 --end-round 27
@@ -84,8 +90,6 @@ SCRIPTS_DIR = REPO_ROOT / "scripts"
 sys.path.insert(0, str(SCRIPTS_DIR))
 from merge_round import get_next_round  # noqa: E402  (after sys.path tweak, deliberately)
 
-LAST_REGULAR_SEASON_ROUND = 27  # last round scripts/bye_schedule.json covers
-
 
 def run(cmd, run_cmd=subprocess.run):
     """
@@ -103,7 +107,7 @@ def run(cmd, run_cmd=subprocess.run):
     return result.returncode == 0
 
 
-def backfill_player_stats(round_num, run_cmd=subprocess.run):
+def backfill_player_stats(round_num, run_cmd=subprocess.run, season=None):
     """Scrape + validate + merge one round's player stats into nrl_master.csv."""
     pending_dir = DATA_DIR / "pending"
     pending_dir.mkdir(parents=True, exist_ok=True)
@@ -111,7 +115,8 @@ def backfill_player_stats(round_num, run_cmd=subprocess.run):
 
     scraped = run(
         ["python3", str(SCRIPTS_DIR / "nrl_update_single_round.py"),
-         "--round", str(round_num), "--headless", "--output", str(pending_path)],
+         "--round", str(round_num), "--headless", "--output", str(pending_path)]
+        + (["--season", str(season)] if season is not None else []),
         run_cmd,
     )
     if not scraped:
@@ -119,12 +124,12 @@ def backfill_player_stats(round_num, run_cmd=subprocess.run):
               f"see merge_round.py's own rule, never guess past a real failure.")
         return False
 
-    # merge_round.py takes no arguments -- it always determines "the next
-    # round" itself from nrl_master.csv's current max round, and expects
-    # the pending file at the exact path it computes for that round. As
-    # long as rounds are processed in order (which the caller's loop
-    # guarantees), this always lines up with pending_path above.
-    merged = run(["python3", str(SCRIPTS_DIR / "merge_round.py")], run_cmd)
+    # merge_round.py is told the season and round (19 Dec 2026) so a new
+    # season's round 1 is never mistaken for "round 32". Rounds are still
+    # processed in order (the caller's loop guarantees it).
+    merged = run(["python3", str(SCRIPTS_DIR / "merge_round.py")]
+                 + (["--season", str(season), "--round", str(round_num)] if season is not None else []),
+                 run_cmd)
     if not merged:
         print(f"Round {round_num}: player-stats VALIDATION/MERGE failed. "
               f"nrl_master.csv left untouched. Stopping this backfill run here -- "
@@ -228,7 +233,7 @@ def backfill_round(round_num, season, finals, run_cmd=subprocess.run):
     print(f"\n{'='*70}\nBackfilling round {round_num}"
           f"{' (finals)' if finals else ''}, season {season}\n{'='*70}")
 
-    if not backfill_player_stats(round_num, run_cmd):
+    if not backfill_player_stats(round_num, run_cmd, season=season):
         return False
     if not backfill_match_results(round_num, season, run_cmd):
         return False
@@ -262,13 +267,17 @@ def main():
                               "the next round after nrl_master.csv's current max.")
     parser.add_argument("--end-round", type=int, required=True,
                          help="Last round to backfill (inclusive).")
-    parser.add_argument("--season", type=int, default=2026)
+    parser.add_argument("--season", type=int, default=None,
+                         help="default: the season of the next round (season_status.py)")
     parser.add_argument("--finals", action="store_true",
                          help="Mark this range as finals rounds (no fixed bye "
                               "schedule -- see validate_finals_round).")
     args = parser.parse_args()
 
-    start_round = args.start_round if args.start_round is not None else get_next_round()
+    next_season, next_round = get_next_round()
+    if args.season is None:
+        args.season = next_season
+    start_round = args.start_round if args.start_round is not None else next_round
     rounds = round_range(start_round, args.end_round)
 
     print(f"Backfill plan: rounds {rounds} (season {args.season}"

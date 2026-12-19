@@ -27,7 +27,7 @@ A rigorous, data-driven NRL prediction system (Elo-based win/margin model + 8-co
 | `historical_zcr_baseline.csv` | Tries conceded by team by position (2021–2025) | Zone Concede Rate (xTry Component 4) |
 | `team_aliases.json` | Canonical team name mapping | ALWAYS use to normalise team names — never hardcode |
 | `position_aliases.json` | Canonical position code mapping | ALWAYS use to normalise positions |
-| `season_draw_2026.json` | NRL season fixture pairings by round | Opponent-matchup factor, h2h/form lookups — auto-extended weekly with 2-round buffer |
+| `season_draw_<season>.json` (one per season) | NRL season fixture pairings by round | Opponent-matchup factor, h2h/form lookups — auto-extended weekly with 2-round buffer |
 | `team_lists_current.csv` | Most recent real team-list scrape | Resolving each week's actual starting squad |
 | `predictions_current.json` | Latest round's predictions | Source for digest email and decision engine |
 | `predictions_history/{season}_round_{N}.json` | Immutable per-round predictions archive | Scored by `score_predictions.py` after results merge |
@@ -44,7 +44,7 @@ A rigorous, data-driven NRL prediction system (Elo-based win/margin model + 8-co
 | `validate_round.py` / `merge_round.py` | Validation gate + safe merge for player stats |
 | `scrape_team_lists.py` / `parse_team_list.py` / `parse_draw_link_text.py` / `find_team_list_url.py` | Job B team-list scraping |
 | `schedule_kickoff_triggers.py` | Creates per-match cron-job.org triggers. Now passes `fixture`/`round`/`season` inputs for closing odds capture |
-| `extend_season_draw.py` | Extends `season_draw_2026.json` buffer |
+| `extend_season_draw.py` | Extends the season's draw (`season_draw_<season>.json`); in the off-season also looks for next season's round 1-2 draw |
 | `nrl_elo.py` | Elo rating system | 64.8% real backtest accuracy, ±14pt MAE |
 | `xtry_model.py` | 8-component xTry formula. Component 1 uses minutes reprojection (2026-07-04); `n_games` exposed for uncertainty penalty |
 | `odds_fetcher.py` | Live odds via the-odds-api.com (Sportsbet-filtered for try-scorer since 2026-07-04) |
@@ -82,7 +82,7 @@ A rigorous, data-driven NRL prediction system (Elo-based win/margin model + 8-co
 
 **Tuesday ~4:10pm AEST**: Job B baseline scrape captures round's initial team lists.
 
-**Thursday morning (Job A)**: scrapes the finished round's player stats AND match results, validates independently, merges each, extends `season_draw_2026.json`. Any failure = GitHub Issue + file untouched.
+**Thursday morning (Job A)**: scrapes the finished round's player stats AND match results, validates independently, merges each, extends that season's draw file. Any failure = GitHub Issue + file untouched.
 
 **~3 hours after Job A**: predictions generate, sanity-checked, email sends. Decision engine writes `betting_decisions.json` (best-effort).
 

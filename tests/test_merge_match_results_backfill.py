@@ -6,7 +6,7 @@ Tests for scripts/merge_match_results_backfill.py's finals handling
 28-31).
 
 Check 4 (per-round row count) used to silently SKIP any round not in
-scripts/bye_schedule.json (which only covers rounds 1-27) -- meaning a
+scripts/bye_schedule.json (now bye_schedule_2026.json; rounds 1-27) -- meaning a
 finals round got no real count check at all. These tests cover the new
 FINALS_MATCH_COUNTS branch: a known expected match count per finals
 week, and a loud failure for any round neither table recognises (never
@@ -92,10 +92,10 @@ class FinalsMatchCountTests(unittest.TestCase):
 
     def test_regular_season_round_unaffected_by_finals_change(self):
         # Round 1 has exactly one real bye (Wests Tigers) per
-        # bye_schedule.json -> 8 expected matches. Confirm the new
+        # bye_schedule_2026.json -> 8 expected matches. Confirm the new
         # finals branch didn't regress this existing check.
         import json
-        with open(REPO_ROOT / "scripts" / "bye_schedule.json") as f:
+        with open(REPO_ROOT / "scripts" / "bye_schedule_2026.json") as f:
             bye_schedule = json.load(f)
         round_1_byes = bye_schedule["1"]
         expected_matches = (17 - len(round_1_byes)) // 2

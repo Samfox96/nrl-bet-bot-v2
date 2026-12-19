@@ -33,6 +33,7 @@ jobs:
     outputs:
       state: ${{ steps.s.outputs.state }}
       last_round: ${{ steps.s.outputs.last_round }}
+      next_season: ${{ steps.s.outputs.next_season }}
       reason: ${{ steps.s.outputs.reason }}
     steps:
       - name: Check out repo
@@ -44,9 +45,12 @@ jobs:
 
   generate-predictions:
     needs: season
-    if: needs.season.outputs.state == 'in_season' || github.event.inputs.force_run == 'true' || github.event.inputs.round_override != ''
+    # season_starting (19 Dec 2026): round 1 of a new season is within a week, so predict it.
+    if: needs.season.outputs.state == 'in_season' || needs.season.outputs.state == 'season_starting' || github.event.inputs.force_run == 'true' || github.event.inputs.round_override != ''
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      SEASON: ${{ needs.season.outputs.next_season }}  # the season of the round being predicted (no more 2026 here)
     # 15 min is generous for this job's real workload: 8 real event-odds
     # fetches (network-bound, not compute-heavy) + xtry_model.py's real
     # per-player calculation (confirmed fast in this session's testing --
@@ -123,7 +127,7 @@ jobs:
       # A manual round_override skips this check (you meant it).
       - name: Stop if this round was already predicted in an earlier week
         if: github.event.inputs.round_override == ''
-        run: python3 scripts/check_round_not_repeated.py --round "${{ steps.round.outputs.round }}" --season 2026
+        run: python3 scripts/check_round_not_repeated.py --round "${{ steps.round.outputs.round }}" --season "$SEASON"
 
       - name: Generate predictions
         id: generate
@@ -136,7 +140,7 @@ jobs:
             exit 1
           fi
           python3 scripts/generate_predictions.py \
-            --season 2026 \
+            --season "$SEASON" \
             --round "${{ steps.round.outputs.round }}" \
             --data-dir data \
             --output data/predictions_current.csv
@@ -243,9 +247,9 @@ jobs:
                 `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`,
                 ``,
                 `Common causes: ODDS_API_KEY secret missing/expired, the-odds-api.com`,
-                `rate limit or outage, season_draw_2026.json not yet covering this round`,
-                `(confirmed as of 2026-06-24 to only cover rounds 17-18 -- extend it`,
-                `before this runs for a later round), or a real upstream change to`,
+                `rate limit or outage, data/season_draw_${process.env.SEASON}.json not yet`,
+                `covering this round (the weekly update extends it two rounds ahead),`,
+                `or a real upstream change to`,
                 `the-odds-api.com's response shape that odds_fetcher.py's reshaping`,
                 `functions weren't built to handle.`
               ].join('\n'),

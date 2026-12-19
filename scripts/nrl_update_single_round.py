@@ -28,11 +28,18 @@ parser.add_argument("--round", type=int, default=None,
                      help="Round number to scrape. If omitted, falls back to DEFAULT_ROUND for local manual runs.")
 parser.add_argument("--output", type=str, default=None,
                      help="Output CSV path. If omitted, defaults to nrl_round_<N>_new.csv in the current directory.")
+parser.add_argument("--season", type=int, default=None,
+                     help="Season to scrape. If omitted, the season the next round belongs to "
+                          "(worked out from the data by season_status.py).")
 parser.add_argument("--headless", action="store_true",
                      help="Run Chrome headless. Automatically enabled when running in GitHub Actions (CI=true).")
 args = parser.parse_args()
 
-SEASON = 2026
+if args.season is not None:
+    SEASON = args.season
+else:
+    from season_status import default_season
+    SEASON = default_season()
 ROUND_TO_SCRAPE = args.round if args.round is not None else DEFAULT_ROUND
 ROUNDS_TO_SCRAPE = range(ROUND_TO_SCRAPE, ROUND_TO_SCRAPE + 1)
 EXISTING_CSV = None  # single-round mode: don't merge into nrl_master.csv automatically
@@ -41,9 +48,9 @@ OUTPUT_CSV = args.output if args.output else f"nrl_round_{ROUND_TO_SCRAPE}_new.c
 # Run headless automatically in CI (GitHub Actions sets CI=true), or if explicitly requested
 RUN_HEADLESS = args.headless or os.environ.get("CI", "").lower() == "true"
 
-print(f"Scraping round {ROUND_TO_SCRAPE}, output -> {OUTPUT_CSV}, headless={RUN_HEADLESS}")
+print(f"Scraping {SEASON} round {ROUND_TO_SCRAPE}, output -> {OUTPUT_CSV}, headless={RUN_HEADLESS}")
 
-BASE = "https://www.nrl.com/draw/nrl-premiership/2026"
+BASE = f"https://www.nrl.com/draw/nrl-premiership/{SEASON}"
 # REAL FIX 2026-07-03, per a full project audit: FALLBACK_URLS used to be
 # a hand-maintained dict of every match URL for every round, requiring a
 # manual edit each new round -- confirmed real production failure when
@@ -758,7 +765,7 @@ if new_rows:
     # REAL FIX 2026-07-03, per a full project audit: this used to be a
     # second, separate hardcoded bye dict (short team names, rounds
     # 1-16 only) -- a duplicate of the same real-world fact already
-    # maintained properly in scripts/bye_schedule.json (used by
+    # maintained properly in scripts/bye_schedule.json (now bye_schedule_2026.json; used by
     # validate_round.py, which already covers all 27 rounds). Two
     # separate hand-maintained copies of the same schedule is exactly
     # the kind of drift risk this project has been burned by before
@@ -774,14 +781,13 @@ if new_rows:
     # are still short-form ("Knights", not "Newcastle Knights") --
     # resolved through team_aliases.json's aliases map for the
     # comparison, matching the pattern validate_round.py already uses.
+    # 19 Dec 2026: the expected teams now come from season_draw.py, per
+    # season (the season's draw, else its bye list, else the finals count),
+    # so this works for 2027's 18 teams without a hand edit.
     import json as _json
+    import season_draw as _season_draw
     with open("data/team_aliases.json") as _f:
-        _team_aliases_data = _json.load(_f)
-    _short_to_canonical = _team_aliases_data["aliases"]
-    ALL_TEAMS_CANONICAL = set(_team_aliases_data["canonical_teams"])
-    with open("scripts/bye_schedule.json") as _f:
-        _bye_schedule_raw = _json.load(_f)
-    BYE_SCHEDULE = {int(k): v for k, v in _bye_schedule_raw.items() if not k.startswith("_")}
+        _short_to_canonical = _json.load(_f)["aliases"]
 
     print("\n=== COVERAGE CHECK ===")
     for r in ROUNDS_TO_SCRAPE:
@@ -789,10 +795,16 @@ if new_rows:
         teams_present_canonical = {
             _short_to_canonical.get(t, t) for t in rd["team"].unique()
         }
-        expected_missing = set(BYE_SCHEDULE.get(r, []))
-        unexpected = sorted((ALL_TEAMS_CANONICAL - teams_present_canonical) - expected_missing)
-        status = "OK" if not unexpected else f"MISSING: {unexpected}"
-        print(f"R{r:02d}: {len(teams_present_canonical)}/17 teams — {status}")
+        expected = _season_draw.expected_round(SEASON, r)
+        if expected is None:
+            status = "no draw or bye list for this round yet (validate_round.py will decide)"
+        elif expected["teams"] is None:
+            status = "OK" if len(teams_present_canonical) == expected["team_count"] else \
+                f"expected {expected['team_count']} finals teams"
+        else:
+            unexpected = sorted(expected["teams"] - teams_present_canonical)
+            status = "OK" if not unexpected else f"MISSING: {unexpected}"
+        print(f"R{r:02d}: {len(teams_present_canonical)} teams — {status}")
 
 else:
     print("\nNo data scraped. Check errors above.")

@@ -213,21 +213,14 @@ def scrape_round_results(round_num, season):
     return real_matches
 
 
-# Real, confirmed bye schedule for 2026 rounds 11-17, cross-referenced
-# from this project's own earlier real confirmations this session
-# (PROJECT_BRIEF_FINAL.md / nrl_update_single_round.py's own real
-# BYES dict) -- used ONLY as a real sanity cross-check during backfill
-# (does the real scraped match count match the real expected count for
-# this round), NEVER to fabricate or skip real scraped data. A
-# mismatch here is printed as a loud warning, not silently corrected.
-EXPECTED_BYES = {
-    11: ["Raiders"],
-    12: ["Broncos", "Eels", "Knights", "Panthers", "Roosters", "Sharks", "Wests Tigers"],
-    13: ["Dolphins", "Rabbitohs", "Titans"],
-    14: ["Warriors"],
-    15: ["Bulldogs", "Cowboys", "Dragons", "Knights", "Panthers", "Sea Eagles", "Storm"],
-    16: ["Broncos", "Eels", "Rabbitohs"],
-}
+# Expected match counts (a warning-only cross-check in range mode) now come
+# from season_draw.py per season (19 Dec 2026). This used to be a 2026-only
+# bye dict for rounds 11-16, which would have warned wrongly for 2027.
+def expected_match_count(season, round_num):
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import season_draw
+    expectation = season_draw.expected_round(season, round_num)
+    return (expectation["match_count"], expectation["source"]) if expectation else (None, None)
 
 
 def main():
@@ -235,10 +228,15 @@ def main():
     parser.add_argument("--round", type=int, help="Single round to scrape (use with --output)")
     parser.add_argument("--round-start", type=int, help="Start of a real round range to backfill (use with --round-end)")
     parser.add_argument("--round-end", type=int, help="End of a real round range to backfill (inclusive)")
-    parser.add_argument("--season", type=int, default=2026)
+    parser.add_argument("--season", type=int, default=None,
+                        help="default: the season of the next round (season_status.py)")
     parser.add_argument("--output", type=str, help="Real output path for single-round mode")
     parser.add_argument("--output-dir", type=str, default=".", help="Real output directory for range/backfill mode -- one real file per round")
     args = parser.parse_args()
+    if args.season is None:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        from season_status import default_season
+        args.season = default_season()
 
     if args.round_start and args.round_end:
         # Real backfill mode -- added 2026-06-25 specifically for
@@ -258,18 +256,16 @@ def main():
                       f"Investigate this round manually before continuing.")
                 continue
 
-            expected_byes = EXPECTED_BYES.get(round_num)
-            if expected_byes is not None:
-                expected_match_count = (17 - len(expected_byes)) // 2
-                if len(real_matches) != expected_match_count:
+            expected, source = expected_match_count(args.season, round_num)
+            if expected is not None:
+                if len(real_matches) != expected:
                     print(f"WARNING: real match count mismatch for round {round_num} -- "
-                          f"scraped {len(real_matches)}, but the real confirmed bye schedule "
-                          f"({len(expected_byes)} byes: {expected_byes}) implies "
-                          f"{expected_match_count} real matches. Investigate this round's "
+                          f"scraped {len(real_matches)}, but {source} implies "
+                          f"{expected} real matches. Investigate this round's "
                           f"real output carefully before merging it.")
                 else:
                     print(f"Real match count CONFIRMED correct for round {round_num}: "
-                          f"{len(real_matches)} matches, matching the real bye schedule.")
+                          f"{len(real_matches)} matches, matching {source}.")
 
             output_path = os.path.join(args.output_dir, f"match_results_round_{round_num}_backfill.csv")
             with open(output_path, "w", newline="") as f:

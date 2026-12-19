@@ -5,7 +5,7 @@ Tests for scripts/validate_round.py's finals handling (built 2026-10-16,
 as part of backfilling the 2026 finals -- rounds 28-31).
 
 The regular season (rounds 1-27) checks team coverage against a FIXED
-bye list (scripts/bye_schedule.json) -- that part is unchanged and
+bye list (scripts/bye_schedule_2026.json) -- that part is unchanged and
 already exercised indirectly by every real weekly merge. These tests
 cover the NEW branch: finals rounds, where which teams play is
 ladder-dependent (no fixed bye list is possible), so validation checks
@@ -103,12 +103,12 @@ class FinalsTeamCoverageTests(unittest.TestCase):
         self.assertTrue(any("No validation rule exists for round 32" in f for f in failures), failures)
 
     def test_regular_season_round_unaffected_by_finals_change(self):
-        # Round 1's only real bye is Wests Tigers (per bye_schedule.json) --
+        # Round 1's only real bye is Wests Tigers (per bye_schedule_2026.json) --
         # confirm the finals branch didn't regress the existing regular-
         # season bye-list check for a round well within 1-27.
-        all_but_tigers = [
-            t for t in validate_round.ALL_TEAMS if t != "Wests Tigers"
-        ]
+        import season_draw
+        _, teams_2026 = season_draw.load_bye_schedule(2026)
+        all_but_tigers = [t for t in teams_2026 if t != "Wests Tigers"]
         with tempfile.TemporaryDirectory() as tmp_dir:
             path = _write_round_csv(tmp_dir, all_but_tigers, round_num=1)
             passed, failures, warnings = validate_round.validate(path, 1)

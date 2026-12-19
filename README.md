@@ -59,7 +59,7 @@ data/
   historical_*.csv                        # Static baselines (2021-2025)
   team_aliases.json                       # CANONICAL team names — always use this
   position_aliases.json                   # CANONICAL position codes — always use this
-  season_draw_2026.json                   # Fixture schedule (auto-extended)
+  season_draw_<season>.json               # Fixture schedule per season (auto-extended; next season picked up by itself)
   team_lists_current.csv                  # Latest team lists
   predictions_current.json                # Latest round's predictions
   predictions_history/                    # Immutable per-round archives

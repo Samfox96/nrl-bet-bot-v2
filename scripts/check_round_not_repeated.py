@@ -46,11 +46,16 @@ def archive_age(history_dir, season, rnd, now):
 def main(argv=None, now=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--round", type=int, required=True)
-    parser.add_argument("--season", type=int, default=2026)
+    parser.add_argument("--season", type=int, default=None,
+                        help="default: the season of the next round (season_status.py)")
     parser.add_argument("--history-dir", default="data/predictions_history")
     parser.add_argument("--max-age-days", type=float, default=5.0)
     args = parser.parse_args(argv)
 
+    if args.season is None:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        from season_status import default_season
+        args.season = default_season()
     now = now or datetime.now(timezone.utc)
     age = archive_age(args.history_dir, args.season, args.round, now)
     if age is None:
