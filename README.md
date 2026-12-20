@@ -4,6 +4,8 @@ A rigorous, data-driven NRL prediction and betting-intelligence system. Elo win/
 
 **For anyone picking this up:** read `STATUS.md` first, every session. It's the single source of truth for what data is current and what's broken.
 
+**Plain-English guide:** [docs/guide](docs/guide/README.md) (what it is, how to see the picks, schedules and numbers, how a pick is made, what's new and the roadmap).
+
 ---
 
 ## What it does
