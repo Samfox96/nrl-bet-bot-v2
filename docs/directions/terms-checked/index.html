@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en-AU"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>NRL BetBot: three directions for Terms checked</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:16px/1.45 system-ui,sans-serif;background:#0b1730;color:#eef3fb}
+button{font:inherit;cursor:pointer;min-height:44px}:focus-visible{outline:3px solid #ffb52e;outline-offset:2px}
+header{padding:16px 16px 12px;max-width:760px;margin:auto}header p{margin:0;color:#b4c2dc;font-size:14px}
+nav{position:sticky;top:0;z-index:2;background:#0b1730;border-bottom:1px solid #2b3d63}
+nav div{display:flex;max-width:760px;margin:auto;padding:8px 16px;gap:8px}
+nav button{flex:1;border:1px solid #435a89;background:none;color:inherit;border-radius:8px;padding:6px 4px;font-weight:600;font-size:14px}
+nav button[aria-pressed=true]{background:#eef3fb;color:#0b1730}
+main>section{min-height:70vh;padding:24px 16px 32px}main>section>*{max-width:728px;margin-left:auto;margin-right:auto}
+[hidden]{display:none!important}h1{font-size:30px;line-height:1.1;margin-top:0;margin-bottom:8px;letter-spacing:-.02em}
+.trade{margin-top:28px;font-size:15px}.trade dt{font-weight:700}.trade dd{margin:0 0 10px}
+footer{padding:16px;max-width:760px;margin:auto;font-size:13px;color:#b4c2dc}
+/* A: a dark street seen through a window */
+#A{background:#101f3f}#A .view{display:flex;border:2px solid #6fe0a0;border-radius:99px;margin-top:18px;margin-bottom:14px}
+#A .view button{flex:1;border:0;background:none;color:#eef3fb;border-radius:99px;font-weight:600}
+#A .view [aria-pressed=true]{background:#6fe0a0;color:#0b1730}
+#A ul{list-style:none;padding:0;margin-top:0;margin-bottom:0}#A li{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:12px 0;border-bottom:1px solid #2f4675}
+#A li b{font-size:17px}#A li span{grid-column:1;color:#b4c2dc;font-size:14px}#A li em{grid-row:1/3;grid-column:2;align-self:center;font-style:normal;font-weight:700;color:#ffb52e}
+#A.shut li em{color:#6fe0a0}#A .count{font-size:20px;font-weight:700}
+/* B: a printed page with a pen beside it */
+#B{background:#f6f7f4;color:#1b2430}#B h1,#B h2{font-family:Georgia,serif;font-weight:700}#B h2{font-size:24px;line-height:1.2;margin:6px 0 12px}
+#B .q{border-top:3px solid #1b2430;padding-top:14px;margin-top:18px}#B .step{color:#4d5866;font-size:14px}
+#B mark{background:#ffe88a;padding:0 3px}#B a{color:#1749a8}
+#B .ans{display:grid;gap:8px;margin:18px 0 12px}#B .ans button,#B .plain{background:#fff;color:inherit;border:1.5px solid #1b2430;border-radius:4px;padding:8px 14px;text-align:left}
+#B .ans [aria-pressed=true]{background:#1b2430;color:#fff}#B table{width:100%;border-collapse:collapse;font-size:15px}#B td{padding:9px 6px 9px 0;border-bottom:1px solid #c8cdc9;vertical-align:top}#B td:last-child{font-weight:700;width:36%}
+#B .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+/* C: a control desk */
+#C{background:#e4ebe6;color:#13251b}#C .sw{padding:12px 0;border-bottom:1px solid #b2c2b7}#C .sw p{margin:0 0 8px;font-weight:600}
+#C .seg{display:flex}#C .seg button{flex:1;border:1px solid #13251b;background:#fff;color:inherit;margin-left:-1px;font-size:14px}
+#C .seg [aria-pressed=true]{background:#13251b;color:#fff}
+#C h2{font-size:19px;margin-top:24px;margin-bottom:4px}#C .out{list-style:none;padding:0;margin-top:0;margin-bottom:0}#C .out li{display:grid;grid-template-columns:84px 1fr;gap:10px;padding:10px 0;border-bottom:1px solid #b2c2b7}
+#C .tag{font-weight:700;font-size:14px;text-align:center;align-self:start;border-radius:4px;padding:3px 0}
+.on{background:#1c7a45;color:#fff}.private{background:#1d4f91;color:#fff}.paused{background:#ffcf5c;color:#13251b}.off{background:#a32626;color:#fff}
+@media(min-width:900px){#C .desk{display:grid;grid-template-columns:1fr 1fr;gap:0 32px}#C .desk h2{margin-top:8px}}
+</style></head><body>
+<header><p>NRL BetBot, stage 2: Terms checked. Three rough sketches; pick one. Nothing here changes the bot.</p></header>
+<nav aria-label="Directions"><div>
+<button data-tab="A">A · Shut the door</button><button data-tab="B">B · Read it together</button><button data-tab="C">C · Bot obeys</button></div></nav>
+<main>
+<section id="A">
+<h1>Who can see the picks?</h1><p>Make the whole repo private with GitHub's own setting. An agent reads both sets of terms and gives you a one-page answer.</p>
+<div class="view"><button data-shut="0">Today</button><button data-shut="1">Door shut</button></div>
+<p class="count" aria-live="polite"></p><ul></ul>
+<dl class="trade"><dt>You do</dt><dd>Say yes on a card, then change one setting on GitHub.</dd>
+<dt>What it leaves open</dt><dd>Studio OS reads these files openly today, so the BetBot app would stop updating until it gets a read-only key. Private repos get 2,000 free run minutes a month; the bot's use hasn't been measured. Copies someone already took can't be called back.</dd></dl>
+</section>
+<section id="B">
+<h1>Read the terms, one question at a time</h1><p>Open the real page, look for the highlighted words, tap what you found. Your answers become the record.</p>
+<div class="q"></div>
+<dl class="trade"><dt>You do</dt><dd>One sitting on your phone, eight questions. You see the wording yourself.</dd>
+<dt>What it leaves open</dt><dd>It gets the terms read but shuts nothing by itself: the picks stay visible until you act on the last question. It isn't legal advice.</dd></dl>
+</section>
+<section id="C">
+<h1>The bot follows the rules you set</h1><p>Each answer from the terms becomes a switch the bot checks before it fetches or saves. Not read yet means wait. Tap the switches to try it: any answer here is an example, not something the terms say.</p>
+<div class="desk"><div><h2>What the terms say</h2><div class="sws"></div></div>
+<div><h2>What the bot does</h2><ul class="out" aria-live="polite"></ul></div></div>
+<dl class="trade"><dt>You do</dt><dd>Answer five switches once. An agent can read the terms and suggest the answers.</dd>
+<dt>What it leaves open</dt><dd>The most building of the three. If nobody answers before the season (about March), the bot sits out round 1. Picks already saved stay in the repo's history unless the repo goes private too.</dd></dl>
+</section>
+</main>
+<footer>Independent and unofficial. Pretend money, for fun, not betting advice. 18+. Gambling Help Online 1800 858 858.</footer>
+<script src="facts.js"></script>
+<script>
+const F = window.FACTS, n = x => x.toLocaleString('en-AU'), $ = (s, r = document) => r.querySelector(s)
+const press = (els, on) => els.forEach(b => b.setAttribute('aria-pressed', on(b)))
+
+// The switch at the top. #A, #B or #C in the address opens that one.
+const tabs = [...document.querySelectorAll('[data-tab]')]
+const show = t => { press(tabs, b => b.dataset.tab === t); for (const k of 'ABC') $('#' + k).hidden = k !== t }
+tabs.forEach(b => b.onclick = () => { show(b.dataset.tab); history.replaceState(null, '', '#' + b.dataset.tab); scrollTo(0, 0) })
+
+// A: what a stranger can open, today and with the repo private.
+const places = [
+  ['The weekly picks', `${F.picks} picks with prices, from ${F.pick_weeks} rounds`],
+  ['The bot against the bookies', `${n(F.price_comparisons)} try-scorer comparisons, from ${F.rounds_with_prices} rounds`],
+  ['Run logs', 'Each Thursday run also prints its picks in its log'],
+  ['Player stats', `${n(F.player_rows)} rows, one per player per match`],
+  ['Match results', `${n(F.match_rows)} matches`],
+  ['Old versions', 'Deleting a file still leaves it in the history'],
+]
+const shut = yes => {
+  $('#A').classList.toggle('shut', yes); press([...document.querySelectorAll('[data-shut]')], b => (b.dataset.shut === '1') === yes)
+  $('#A .count').textContent = yes ? 'A stranger can open none of these.' : `A stranger can open all ${places.length} of these.`
+  $('#A ul').innerHTML = places.map(p => `<li><b>${p[0]}</b><span>${p[1]}</span><em>${yes ? 'Private' : 'Public'}</em></li>`).join('')
+}
+document.querySelectorAll('[data-shut]').forEach(b => b.onclick = () => shut(b.dataset.shut === '1'))
+
+// B: the reading. No answer is filled in: nobody has checked these pages for this job.
+const NRL = ['nrl.com', 'https://www.nrl.com/', 'Scroll to the bottom and open its terms of use.']
+const ODDS = ['The Odds API', 'https://the-odds-api.com/terms-and-conditions.html', 'This opens its terms page.']
+const qs = [
+  [NRL, 'Can a program read the pages?', 'automated, scrape, robot, data mining', 'The bot opens match, draw and team-list pages by itself every week in season.'],
+  [NRL, 'Is copying for personal use allowed?', 'personal, non-commercial, private use', 'The bot is a hobby and makes no money.'],
+  [NRL, 'Can the copied stats be published?', 'reproduce, publish, distribute', `The repo holds ${n(F.player_rows)} rows of player stats.`],
+  [NRL, 'Can a program pose as a normal browser?', 'disguise, circumvent, interfere', 'Some of the bot\u2019s scripts say they are a Windows browser.'],
+  [ODDS, 'Does the free plan cover this use?', 'free, personal, commercial, permitted use', 'The bot uses roughly 160 of the 500 free credits a month.'],
+  [ODDS, 'Can old prices be kept?', 'store, cache, retain', 'The pretend-money line needs each week\u2019s saved prices.'],
+  [ODDS, 'Can other people see the prices?', 'redistribute, resell, third party, display', 'Invited viewers see prices in the app. Earlier Studio OS research noted a ban on reselling the data as a raw feed. Check the wording yourself.'],
+  [null, 'Are you happy with who can see the picks?', '', 'The picks and their prices are saved in a public repo today.'],
+]
+const words = ['Fine', 'Not sure', 'Not allowed'], next = ['Carry on', 'Ask them first', 'Change the bot']
+const lastWords = ['Yes, leave it', 'Not sure', 'No, make them private'], lastNext = ['Carry on', 'Talk it through', 'Make it private']
+const ans = Array(qs.length).fill(null); let at = 0
+const reading = () => {
+  const box = $('#B .q')
+  if (at === qs.length) {
+    const line = i => [qs[i][1], ans[i] === null ? 'Not read' : (i === qs.length - 1 ? lastNext : next)[ans[i]]]
+    box.innerHTML = `<h2>Your record</h2><table>${qs.map((_, i) => `<tr><td>${line(i)[0]}</td><td>${line(i)[1]}</td></tr>`).join('')}</table>
+      <div class="row"><button class="plain" id="copy">Copy my answers</button><button class="plain" id="again">Start again</button></div><p id="said" role="status"></p>`
+    $('#copy').onclick = async () => {
+      try { await navigator.clipboard.writeText(qs.map((_, i) => line(i).join(': ')).join('\n')); $('#said').textContent = 'Copied.' }
+      catch { $('#said').textContent = 'This browser blocked copying. Press and hold the table to select it.' }
+    }
+    $('#again').onclick = () => { ans.fill(null); at = 0; reading() }
+    return
+  }
+  const [site, q, look, why] = qs[at], choices = at === qs.length - 1 ? lastWords : words
+  box.innerHTML = `<div class="step">Question ${at + 1} of ${qs.length}${site ? ', ' + site[0] : ''}</div><h2>${q}</h2>
+    ${site ? `<p><a href="${site[1]}" target="_blank" rel="noreferrer">Open ${site[0]}</a>. ${site[2]}</p><p>Look for: ${look.split(', ').map(w => `<mark>${w}</mark>`).join(' ')}</p>` : ''}
+    <p>${why}</p><div class="ans">${choices.map((w, i) => `<button data-i="${i}" aria-pressed="${ans[at] === i}">${w}</button>`).join('')}</div>
+    <div class="row">${at ? '<button class="plain" id="back">Back</button>' : ''}<button class="plain" id="skip">Skip</button></div>`
+  box.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { ans[at] = +b.dataset.i; at++; reading() })
+  if (at) $('#back').onclick = () => { at--; reading() }
+  $('#skip').onclick = () => { ans[at] = null; at++; reading() }
+}
+
+// C: five switches in, six behaviours out. "?" is not read yet.
+const switches = [['read', 'nrl.com: a program may read the pages'], ['publish', 'nrl.com: copied stats may be public'],
+  ['use', 'The Odds API: free plan covers a private hobby'], ['keep', 'The Odds API: old prices may be kept'], ['show', 'The Odds API: invited viewers may see prices']]
+const set = Object.fromEntries(switches.map(s => [s[0], '?']))
+const need = (...keys) => keys.some(k => set[k] === 'no') ? 'off' : keys.some(k => set[k] === '?') ? 'paused' : 'on'
+const label = { on: 'Runs', private: 'Private', paused: 'Waits', off: 'Stops' }
+const behaviours = () => {
+  const picks = need('read', 'use'), money = need('read', 'use', 'keep'), seen = need('read', 'use', 'show')
+  return [
+    [need('read'), 'Weekly stats, results and predictions'],
+    [picks, 'Picks, ranked against the bookies'],
+    [money, 'Pretend-money line and closing-price check'],
+    [seen, seen === 'on' || picks !== 'on' ? 'Prices in the app for viewers' : 'Prices in the app for viewers. They still see the picks, without prices'],
+    [set.publish === 'yes' ? 'on' : 'private', set.publish === 'yes' ? 'Player stats saved in the public repo' : 'New player stats kept out of the public repo'],
+    ['private', 'New picks never go in the public repo or its logs, whatever the switches say'],
+  ]
+}
+const desk = () => {
+  $('#C .sws').innerHTML = switches.map(([k, t]) => `<div class="sw" role="group" aria-label="${t}"><p>${t}</p><div class="seg">${[['yes', 'Yes'], ['?', 'Not read'], ['no', 'No']]
+    .map(([v, w]) => `<button data-k="${k}" data-v="${v}" aria-pressed="${set[k] === v}">${w}</button>`).join('')}</div></div>`).join('')
+  $('#C .out').innerHTML = behaviours().map(([s, t]) => `<li><span class="tag ${s}">${label[s]}</span><span>${t}</span></li>`).join('')
+  document.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { const { k, v } = b.dataset; set[k] = v; desk(); $(`[data-k="${k}"][data-v="${v}"]`).focus() })
+}
+show('ABC'.includes(location.hash.slice(1)) && location.hash.length === 2 ? location.hash[1] : 'A'); shut(false); reading(); desk()
+</script></body></html>
