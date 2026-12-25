@@ -1,0 +1,108 @@
+{
+  "_comment": "2027 NRL draw, team pairings by round, filled in from nrl.com's draw page (?competition=111&season=2027&round=N) by scripts/extend_season_draw.py. Team names are canonical (team_aliases.json).",
+  "season": 2027,
+  "rounds": {
+    "1": {
+      "fixtures": [
+        [
+          "Parramatta Eels",
+          "Gold Coast Titans"
+        ],
+        [
+          "Melbourne Storm",
+          "Wests Tigers"
+        ],
+        [
+          "Sydney Roosters",
+          "Brisbane Broncos"
+        ],
+        [
+          "New Zealand Warriors",
+          "Canterbury-Bankstown Bulldogs"
+        ],
+        [
+          "St George Illawarra Dragons",
+          "North Queensland Cowboys"
+        ],
+        [
+          "Dolphins",
+          "Cronulla-Sutherland Sharks"
+        ],
+        [
+          "Newcastle Knights",
+          "Penrith Panthers"
+        ],
+        [
+          "Perth Bears",
+          "Manly-Warringah Sea Eagles"
+        ],
+        [
+          "Canberra Raiders",
+          "South Sydney Rabbitohs"
+        ]
+      ],
+      "kickoffs_utc": [
+        "2027-02-28T02:15:00Z",
+        "2027-02-28T04:30:00Z",
+        "2027-03-04T09:00:00Z",
+        "2027-03-05T07:00:00Z",
+        "2027-03-05T09:00:00Z",
+        "2027-03-06T06:30:00Z",
+        "2027-03-06T08:35:00Z",
+        "2027-03-07T05:05:00Z",
+        "2027-03-07T07:15:00Z"
+      ]
+    },
+    "2": {
+      "fixtures": [
+        [
+          "Parramatta Eels",
+          "Canterbury-Bankstown Bulldogs"
+        ],
+        [
+          "St George Illawarra Dragons",
+          "Dolphins"
+        ],
+        [
+          "South Sydney Rabbitohs",
+          "Sydney Roosters"
+        ],
+        [
+          "Melbourne Storm",
+          "Newcastle Knights"
+        ],
+        [
+          "Perth Bears",
+          "Canberra Raiders"
+        ],
+        [
+          "Brisbane Broncos",
+          "Wests Tigers"
+        ],
+        [
+          "Manly-Warringah Sea Eagles",
+          "Cronulla-Sutherland Sharks"
+        ],
+        [
+          "New Zealand Warriors",
+          "Penrith Panthers"
+        ],
+        [
+          "North Queensland Cowboys",
+          "Gold Coast Titans"
+        ]
+      ],
+      "kickoffs_utc": [
+        "2027-03-11T09:00:00Z",
+        "2027-03-12T07:00:00Z",
+        "2027-03-12T09:00:00Z",
+        "2027-03-13T04:00:00Z",
+        "2027-03-13T06:30:00Z",
+        "2027-03-13T08:35:00Z",
+        "2027-03-14T03:00:00Z",
+        "2027-03-14T05:05:00Z",
+        "2027-03-14T07:15:00Z"
+      ]
+    }
+  }
+}
