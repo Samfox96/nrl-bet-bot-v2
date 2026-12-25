@@ -1,6 +1,8 @@
 # Are we allowed? nrl.com and The Odds API
 
-**Answer: not known yet. Nobody has read either set of terms for this bot.** The build session on 25 Dec 2026 had no web access, so this page holds what the bot does and the questions to answer. It isn't legal advice.
+**Answer: not known yet. Nobody has read either set of terms for this bot.** The build sessions on 25 Dec 2026 couldn't use the web, so this page holds what the bot does and the questions to answer. It isn't legal advice.
+
+**To get it answered:** open the two terms pages below on your phone, copy all the text on each, paste it into a Claude chat and say "fill in docs/terms-of-use.md in nrl-bet-bot-v2 from these". Don't save the terms themselves in this repo.
 
 Making the repo private ([how](guide/10-shut-the-door.md)) hides the data. It doesn't settle whether collecting it is allowed.
 
