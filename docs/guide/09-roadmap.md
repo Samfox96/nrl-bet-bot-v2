@@ -15,7 +15,7 @@ flowchart LR
 | Stage | What it means | Status |
 |---|---|---|
 | 1. Ready for 2027 | Per-season draw, finals checks, last season's data in rounds 1–5 | Done (19 Dec 2026); first live check is 2027 round 1 |
-| 2. Terms checked | nrl.com and The Odds API terms read; picks stay private | To do (Together item) |
+| 2. Terms checked | nrl.com and The Odds API terms read; picks stay private | Under way: Sam chose to make the repo private ([steps](10-shut-the-door.md)); the [terms](../terms-of-use.md) still have to be read |
 | 3. A real season of picks | Every round of 2027 picked early in the week, with saved prices and closing prices | Starts with the 2027 season (about March) |
 | 4. Calibrate and prove | Refit the calibration after about round 5; check the round 1–5 accuracy; does the pretend-money line beat the bookies' own prices? | Needs 2027 data |
 | 5. More markets | Multiple try scorers and winner-with-margin, if free prices exist | Research to do |

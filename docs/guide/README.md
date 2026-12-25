@@ -13,6 +13,7 @@ Short, plain-English docs for the NRL bot. For the technical source of truth, re
 | 7 | [What's new](07-whats-new.md) | You want to see what changed lately |
 | 8 | [When it breaks](08-when-it-breaks.md) | A run is red or the picks are missing |
 | 9 | [Roadmap](09-roadmap.md) | You want the big goal and what comes next (draft) |
+| 10 | [Shut the door](10-shut-the-door.md) | You want this repo, its old picks and its run logs private |
 
 ```mermaid
 flowchart LR

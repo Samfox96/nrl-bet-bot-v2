@@ -6,6 +6,7 @@
 |---|---|---|
 | A run is red | Claude | Open a session on this repo: "the ‹workflow› run is red". Studio OS's Runs tab and digest also flag it |
 | A pick is plainly wrong | Nobody | Remove it in the app with a reason |
+| The app stopped updating after the repo went private | Claude | The read-only key is missing, wrong or expired: [part 1](10-shut-the-door.md) |
 | The numbers look off | Claude | Say which round and which pick |
 
 ## What to check first

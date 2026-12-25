@@ -2,7 +2,7 @@
 
 **What:** a bot that predicts NRL games every week: who wins, by how much, and each player's chance of scoring a try. It compares its chances with the bookies' prices and ranks the gaps as **picks**. It runs by itself on GitHub's free scheduled jobs.
 
-**Who for:** Sam, and people Sam invites as **viewers** of the BetBot app in Studio OS. Nothing is public.
+**Who for:** Sam, and people Sam invites as **viewers** of the BetBot app in Studio OS. The app is private, but this repo (its picks, prices and run logs) is still public until Sam [shuts the door](10-shut-the-door.md).
 
 **Why:** a hobby: to see whether a careful, honest model can find real edges, measured with **pretend money**, never real bets stored or placed by the bot.
 
