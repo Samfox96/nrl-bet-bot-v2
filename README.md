@@ -86,6 +86,7 @@ scripts/
   due_flags_v2.py                         # DUE WATCH composite scoring
   season_draw.py                          # Which teams play a round, any season (draw / bye list / finals count)
   season_status.py                        # Season on, over or starting; next season and round
+  run_minutes.py                          # How many GitHub minutes the bot would use if private
   season_review.py                        # End-of-season review -> docs/reviews/<season>-season.md
 
 .github/workflows/

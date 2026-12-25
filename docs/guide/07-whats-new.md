@@ -4,6 +4,7 @@ One plain line per merged pull request, newest first. Each new pull request that
 
 | Date | PR | What changed |
 |---|---|---|
+| 25 Dec 2026 | This one | Steps for making this repo private, a count of the run minutes it would use, and a page for the nrl.com and The Odds API terms (not read yet) |
 | 20 Dec 2026 | #56 | Added this plain-English guide, with one line here per merged pull request from now on |
 | 19 Dec 2026 | #55 | Rounds 1–5 now use each player's last-season record, so round 1 gets try-scorer chances |
 | 19 Dec 2026 | #54 | Ready for 2027 with no hand edits: each season's draw is picked up by itself; extra-markets research; the 2026 season review |
