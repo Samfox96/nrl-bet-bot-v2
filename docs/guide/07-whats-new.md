@@ -4,6 +4,8 @@ One plain line per merged pull request, newest first. Each new pull request that
 
 | Date | PR | What changed |
 |---|---|---|
+| 26 Dec 2026 | — | Closing prices: the scripts that save and score them are fixed (they had never captured one). They start once a waiting workflow change is applied |
+| 26 Dec 2026 | — | Extra markets: winner-with-margin isn't offered by the price service; a one-off check at 2027 round 1 shows whether "2+ tries" is really priced (6 credits at most) |
 | 20 Dec 2026 | #56 | Added this plain-English guide, with one line here per merged pull request from now on |
 | 19 Dec 2026 | #55 | Rounds 1–5 now use each player's last-season record, so round 1 gets try-scorer chances |
 | 19 Dec 2026 | #54 | Ready for 2027 with no hand edits: each season's draw is picked up by itself; extra-markets research; the 2026 season review |

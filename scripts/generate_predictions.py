@@ -70,9 +70,9 @@ established pattern -- a degraded section beats no digest at all):
     the other either.
 
 REAL CREDIT BUDGET (confirmed 2026-06-24 against Sam's actual account):
-  1 credit per (market x region). This script requests 2 markets
-  (h2h, player_try_scorer_anytime) x 1 region (au) = 2 credits per
-  real fixture. An 8-match round = 16 credits. Free tier is 500
+  1 credit per (market x region). This script requests 3 markets
+  (h2h, player_try_scorer_anytime, spreads) x 1 region (au) = 3 credits
+  per real fixture. A 9-match round = 27 credits. Free tier is 500
   credits/month -- confirmed comfortable headroom for once-per-round
   automated runs AND Sam's separate stated workflow of asking for
   manual mid-week rechecks.
@@ -1288,3 +1288,11 @@ if __name__ == "__main__":
         # written and archived, so a decision-engine failure is recoverable.
         import sys as _sys
         print(f"Decision engine skipped (best-effort): {_de_err}", file=_sys.stderr)
+
+    # One-off question for Sam's extra markets (26 Dec 2026): is "2+ tries"
+    # really priced? At most 2 credits a run, and it stops once answered.
+    try:
+        from extra_markets_check import check_once
+        check_once(api_key, args.data_dir)
+    except Exception as _em_err:
+        print(f"Extra markets check skipped (best-effort): {type(_em_err).__name__}", file=sys.stderr)

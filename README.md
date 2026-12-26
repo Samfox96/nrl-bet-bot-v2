@@ -48,7 +48,7 @@ Every week, automatically:
 ### Accuracy tracking (`score_predictions.py`)
 - Correct winner %, margin MAE, DUE hit rate, edge hit rate
 - Brier scores (our model vs market, for both winner and try-scorer markets)
-- Prediction-time EV log with `closing_market_probability` back-filled near kickoff for CLV
+- Prediction-time EV log with `closing_market_probability` and `clv` added when the round is scored, from prices saved near kickoff
 
 ---
 
@@ -111,7 +111,7 @@ scripts/
 - DUE WATCH has no injury-return modifier — pre-absence games count toward recent form
 - `play_the_ball` count column is `0` for all rows — scraper fix pending (check R18 scrape log for `[P5 DIAG]` output)
 - Calibration map (Platt/isotonic) blocked until mid-2027 — needs a full season of scored rounds
-- Odds API: ~40 credits/round, ~160/month; 500/month budget; current headroom is comfortable
+- Odds API: 27 credits for a 9-match round, up to 135/month; 500/month budget. Closing prices would double that, and start once `docs/handover/team-list-polling.patch` is applied
 
 ---
 

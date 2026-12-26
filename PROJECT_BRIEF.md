@@ -53,7 +53,7 @@ A rigorous, data-driven NRL prediction system (Elo-based win/margin model + 8-co
 | `due_flags_v2.py` | Composite DUE WATCH scoring |
 | `generate_predictions.py` | Main predictions pipeline — Elo, xTry, odds, DUE WATCH, h2h, form. Calls decision engine as best-effort step |
 | `decision_engine.py` | Stage 4 decision + risk engine — ranked EV, ¼ Kelly, uncertainty penalty, exposure cap, same-match discount, `NO_POSITIVE_EV_BETS_FOUND` state |
-| `capture_closing_odds.py` | Stage 4 CLV capture — re-fetches Sportsbet odds ~1h before kickoff, back-fills `closing_market_probability` and `clv` into predictions archive |
+| `capture_closing_odds.py` | Stage 4 CLV capture — re-fetches Sportsbet odds ~1h before kickoff, saves them in `data/closing_odds/`; `score_predictions.py` adds `closing_market_probability` and `clv` to the ledger |
 | `score_predictions.py` | Accuracy scoring — correct winner %, margin MAE, DUE hit rate, edge hit rate, Brier scores (ours vs market), prediction-time EV log |
 | `send_predictions_digest.py` | Builds and sends weekly predictions email |
 | `recency_weighted_baselines.py` | Phase 7 recency-weighted TPG and ZCR baselines |
@@ -113,8 +113,8 @@ A rigorous, data-driven NRL prediction system (Elo-based win/margin model + 8-co
 - `EXPECTED_BYES` (match-results validation) only covers rounds 11–17 — extends round-by-round
 - Tuesday baseline scrape drifts 1h at daylight-saving transitions (early April / early October)
 - `totals` (over/under) line-mismatch across bookmakers — real, unsolved
-- CLV is `null` until the first R18 kickoff trigger fires with the new dispatch inputs
-- Odds API budget: 500 credits/month. Current usage: ~40 credits/round (24 predictions + 16 closing) = ~160/month with 4 rounds. Comfortable headroom.
+- CLV is `null` for every 2026 bet; it starts once `docs/handover/team-list-polling.patch` is applied
+- Odds API budget: 500 credits/month. Current usage: 27 credits for a 9-match round (3 markets a match), up to 135/month. Closing prices would add the same again, and start once `docs/handover/team-list-polling.patch` is applied.
 
 ---
 
@@ -125,7 +125,7 @@ A rigorous, data-driven NRL prediction system (Elo-based win/margin model + 8-co
 - **Predictions pipeline** (`generate-predictions.yml`) ✅ — Sportsbet-filtered edges, decision engine, content-based sanity check
 - **Decision engine** (`decision_engine.py`) ✅ — ¼ Kelly, uncertainty penalty, exposure cap, same-match discount
 - **Accuracy ledger** (`score_predictions.py`) ✅ — Brier scores, prediction-time EV log, cumulative summary
-- **CLV pipeline** ✅ — closing odds captured near kickoff, `clv` field back-filled into predictions archive
+- **CLV pipeline** ⏳ — scripts fixed 26 Dec 2026; waiting on `docs/handover/team-list-polling.patch`
 
 ---
 
