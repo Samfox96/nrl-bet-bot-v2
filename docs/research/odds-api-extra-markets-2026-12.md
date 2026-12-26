@@ -62,8 +62,8 @@ can be charged.
   the bets to fill in inside the round's saved predictions (`ev_log`), while `score_predictions.py` writes them to
   `data/accuracy_ledger.json` (`prediction_time_ev_log`) after the round. It finds none and stops before asking
   for a price. All 181 logged bets for rounds 18 and 19 have no closing price. The job also only commits the team
-  lists, so a captured price wouldn't be saved. This needs its own fix before the 2027 season: "a real season of
-  picks" counts on closing prices.
+  lists, so a captured price wouldn't be saved. The scripts were fixed later on 26 Dec 2026; the workflow part
+  is waiting in `docs/handover/`.
 
 ## The decision
 
