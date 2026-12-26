@@ -21,6 +21,7 @@ Off-season, every job skips quietly. From 1 Feb, the weekly update goes **red on
 | `weekly_picks.json` | This week's top 20 picks (feeds the app) |
 | `picks_history/` | Every week's picks and prices, scored once results are in |
 | `predictions_current.json`, `predictions_history/` | Each round's predictions, kept unchanged |
+| `predictions_history/extra_markets_check.json` | The one-off check on whether "2+ tries" is really priced (appears around 2027 round 1) |
 | `accuracy_ledger.json` | How each scored round went |
 | `backtest_2026.json` | The no-money replay of 2026 |
 | `nrl_master.csv`, `match_data_FINAL_fixed.csv` | Player stats (2026) and match results (2021–2026) |
@@ -36,7 +37,7 @@ Off-season, every job skips quietly. From 1 Feb, the weekly update goes **red on
 | Lowest try-scorer chance shown | 3% |
 | Staking (advisory) | Quarter Kelly, 5% cap per bet, 20% per round |
 | Pretend weekly amount | $100 (adjustable); no pick over 40% of it |
-| Price service budget | 500 credits a month free; about 40 a round |
+| Price service budget | 500 credits a month free; 27 for a full 9-match round |
 | Trends sample rule | 5+ games for a player; 15+ attempts for a rate |
 | Last season's data counts in | Rounds 1–5 only, fading out |
 
