@@ -111,7 +111,7 @@ scripts/
 - DUE WATCH has no injury-return modifier — pre-absence games count toward recent form
 - `play_the_ball` count column is `0` for all rows — scraper fix pending (check R18 scrape log for `[P5 DIAG]` output)
 - Calibration map (Platt/isotonic) blocked until mid-2027 — needs a full season of scored rounds
-- Odds API: ~40 credits/round, ~160/month; 500/month budget; current headroom is comfortable
+- Odds API: 27 credits for a 9-match round, up to 135/month; 500/month budget. Closing prices would double that, but have never been captured (see `docs/research/odds-api-extra-markets-2026-12.md`)
 
 ---
 
