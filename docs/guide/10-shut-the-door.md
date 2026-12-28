@@ -14,7 +14,7 @@
 
 ## Part 1. Studio OS gets a read-only key
 
-Without it, the BetBot app keeps its last saved picks and stops updating.
+Without it, the BetBot app keeps its last saved picks and stops updating. Watch for the quiet failure: a key that can read the runs but not the files still shows a green run, listing only `runs`.
 
 **Claude, in the studio-os repo first:** in `nrl-summary.yml`, use a secret called `NRL_READ_TOKEN` in place of the job's own `GITHUB_TOKEN`, falling back to that one when it isn't set, with whitespace stripped (`tr -d '[:space:]'`). `scripts/nrl/run.mjs` already sends whichever token it's given. Also make it fail when a private repo's files can't be read: a "not found" there counts as "not saved yet" and is skipped quietly.
 
@@ -45,7 +45,7 @@ The real figure is somewhere between: how long each job takes isn't recorded her
 1. Open **github.com/Samfox96/nrl-bet-bot-v2** in a browser → **Settings** → **General**.
 2. Scroll to the bottom, **Danger Zone** → **Change visibility** → **Change to private**, and follow the prompts.
 3. **Check the door is shut:** open the same address in a private browsing tab, signed out. "Page not found" means it worked.
-4. **Check the app still updates:** **studio-os → Actions → NRL BetBot summary → Run workflow**, tick **dry run**. Open the run's log. It should list `picks_history`, `backtest`, `ledger`, `runs` and `trends`. If it's red or any is missing, the key is wrong. (Testing the key before the switch proves nothing: anyone can read the files then.)
+4. **Check the app still updates:** **studio-os → Actions → NRL BetBot summary → Run workflow**, tick **dry run**. Open the run's log. It should list `picks_history`, `backtest`, `ledger`, `runs` and `trends` (and `picks` too, once the season's first picks file exists), and say "Reading the bot's files with NRL_READ_TOKEN". If it's red, anything is missing, or it says the secret "isn't set", the key is wrong. (Testing the key before the switch proves nothing: anyone can read the files then.)
 5. Tell Claude it's done, so the guide can say "private".
 
 **To undo it:** the same setting, **Change to public**. That shows everything again.
