@@ -34,4 +34,4 @@ sequenceDiagram
 - **Nothing is merged unless it passes the checks** (row counts, team and position names, no duplicates, the right round). A failure leaves the data untouched and opens a GitHub issue.
 - **An empty week never looks like success:** no prices means the run goes red.
 - **Free only:** prices on the free plan; if it runs out, the bot waits.
-- **Private:** picks go to Sam and invited viewers only. Pretend money.
+- **Meant to be private:** picks are for Sam and invited viewers only, but this repo is still public until Sam [shuts the door](10-shut-the-door.md). Pretend money.
