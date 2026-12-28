@@ -4,6 +4,21 @@ _This file is the single source of truth for "is the data trustworthy right now.
 ---
 
 ## Last Updated
+**2026-12-26 (closing prices, and changes ready to apply)** — The scripts for closing prices are fixed; **no price is captured until `docs/handover/team-list-polling.patch` is applied** (a workflow edit, needed before 28 Feb 2027).
+- **Four things were wrong**, not one: (1) `capture_closing_odds.py` looked for the bets in the wrong file; (2) the triggers sent short team names ("Knights") where the predictions use full ones; (3) `team-list-polling.yml` doesn't declare the inputs the triggers send, and GitHub refuses such a trigger (from GitHub's documented behaviour, not seen in a log; every team-list save since June was a Tuesday one, which fits); (4) the workflow only saved the team lists. 1 and 2 are fixed here, 3 and 4 are in the patch.
+- **Now:** prices go to `data/closing_odds/<season>_round_<n>.json`, and `score_predictions.py` copies them into the ledger when it scores the round, with `closing_prices_captured` and `average_clv`. Saved predictions are never touched. Nothing is spent on a match with no logged bets, one already saved or one that has kicked off.
+- **`clv` now compares the price when picked with the closing price.** The July formula used the bot's own chance, which is above zero whenever the bot still disagrees with the bookie. No bet had ever been given one.
+- **Kickoff triggers fire 1 hour before in daylight saving too** (rounds 1-5 or so were booked 2 hours before).
+- The 181 old bets stay without a closing price: those prices are gone.
+- **Found, not fixed:** `scrape_team_lists.py` compares kickoffs in Sydney winter time with the runner's clock (UTC), so its "within 1 hour of kickoff" check looks about 10 hours out and late team changes would still be missed.
+- **Studio OS reading this repo once private:** the change is in `docs/handover/` for a studio-os session. Not applied, so don't switch the repo to private yet.
+- Tests: 12 new in `tests/test_closing_odds.py`.
+
+**2026-12-26 (extra markets: the answer, and a live check)** — Finishes the 19 Dec research (`docs/research/odds-api-extra-markets-2026-12.md`).
+- **Winner with margin isn't offered** by The Odds API for the NRL, as far as its documentation shows. **"2+ tries" is listed** (`player_try_scorer_over`), but no real price has been seen. Nothing was added to the picks; Sam decides.
+- **New `scripts/extra_markets_check.py`**: called at the end of `generate_predictions.py`, best-effort, it asks for one match whether Sportsbet prices 2+ tries, first at 2027 round 1. At most 2 credits a run and 3 runs, then never again. The answer goes in `data/predictions_history/extra_markets_check.json`. **Not tested against the live service** (made-up replies only).
+- **Closing prices have never been captured (scripts fixed in the entry above).** `capture_closing_odds.py` reads `ev_log` from the predictions archive, but `score_predictions.py` writes it to `accuracy_ledger.json`, and `team-list-polling.yml` only commits the team lists. All 181 logged bets (rounds 18 and 19) have no closing price. Needs a fix before round 1 on 28 Feb 2027. It also means the bot spends 27 credits on a 9-match round, not 40.
+
 **2026-12-25 (shut the door: ready, not switched)** — Sam chose to make this repo private. Nothing the bot does has changed.
 - Steps in `docs/guide/10-shut-the-door.md`: Studio OS needs a read-only key first (a change in the studio-os repo, not made yet), then Sam flips GitHub's setting on or after 1 January.
 - `scripts/run_minutes.py`: a private repo would use 140 to 1,035 of the shared 3,000 minutes in a five-week month in season, 30 to 175 off-season. Bounds, not measurements.
@@ -86,7 +101,7 @@ Also this session: R17 scrape ran successfully via Job A (01:42 UTC 2026-07-03, 
 **Job B — team-list polling** (`team-list-polling.yml`):
 - **Tuesday ~4:10pm AEST**: baseline scrape captures the round's initial team list.
 - **Near kickoff (cron-job.org)**: re-scrapes for late changes, 1h before each match.
-- **NEW (2026-07-04)**: closing odds capture step fires on the cron-job.org trigger — calls `capture_closing_odds.py` for that fixture, back-fills CLV into the predictions archive.
+- **NEW (2026-07-04)**: closing odds capture step fires on the cron-job.org trigger — calls `capture_closing_odds.py` for that fixture (never worked until the 26 Dec 2026 fix; see the top entry).
 
 **Predictions pipeline** (`generate-predictions.yml`): runs weekly ~3h after Job A.
 - Produces `data/predictions_current.json`, `data/predictions_current.csv`, `data/predictions_history/{season}_round_{N}.json`.
@@ -110,7 +125,7 @@ Credentials (`CRONJOB_API_KEY`, `WORKFLOW_DISPATCH_TOKEN`, `RESEND_API_KEY`, `DI
 | Edge finding | ✅ Live | Sportsbet-only (2026-07-04) |
 | Decision engine | ✅ Updated 2026-07-04 | ¼ Kelly, uncertainty penalty, exposure cap, same-match discount |
 | Accuracy ledger | ✅ Live | Brier scores added 2026-07-04; first scoreable round = R18 |
-| CLV capture | ✅ Wired 2026-07-04 | `closing_market_probability` populated per-match near kickoff |
+| CLV capture | ⏳ Scripts fixed 26 Dec 2026 | Captures nothing until `docs/handover/team-list-polling.patch` is applied |
 | `play_the_ball` scraper fix | ⏳ Pending | P5 DIAG fires on R18 scrape — check log for `[P5 DIAG]` lines |
 | DUE WATCH injury-return modifier | ⬜ Not built | Documented open limitation |
 | Calibration map (Platt/isotonic) | ⬜ Blocked | Needs full season of scored rounds; revisit mid-2027 |
