@@ -41,14 +41,17 @@ scored tries) and computes:
     and the player's real result is in nrl_master.csv for that round.
 
   - Prediction-time EV log: for every positive-edge try-scorer entry,
-    logs (our_probability, market_probability, edge, outcome). This is
-    the foundation for CLV (closing line value) once a second,
-    near-kickoff odds capture is wired into the pipeline (a future
-    cron-job.org step). Without closing odds, this is not true CLV --
-    it is the prediction-time comparison, labelled honestly as such.
-    True CLV = (our_probability / closing_market_probability - 1),
-    which requires closing_market_probability to exist in the archive.
-    The structure is here; the data source is not yet built.
+    logs (our_probability, market_probability, edge, outcome).
+
+  CLOSING PRICES (26 Dec 2026): capture_closing_odds.py saves Sportsbet's
+  prices about an hour before each match in data/closing_odds/. Scoring a
+  round copies them into its EV log as closing_market_probability, with
+  clv = closing_market_probability / market_probability - 1: how much better
+  the price was when we picked than at the close. Above zero means the bookie
+  moved towards us, whatever the result. (The July design divided our own
+  chance by the closing one, which is above zero whenever we still disagree
+  with the bookie, so it couldn't show whether we were right. No entry was
+  ever filled in with it.)
 
   - Cumulative ledger summary: after updating the ledger, prints a
     rolling summary across all scored rounds (total fixtures, running
@@ -74,7 +77,11 @@ import argparse
 import csv
 import json
 import os
+import sys
 from datetime import datetime, timezone
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from capture_closing_odds import load_closing_odds  # noqa: E402
 
 
 def load_json(path):
@@ -166,8 +173,8 @@ def score_round(season, round_num, data_dir="data"):
     our_tryscorer_brier_terms = []
     mkt_tryscorer_brier_terms = []
 
-    # Prediction-time EV log (foundation for future CLV once closing
-    # odds are captured near kickoff -- NOT true CLV yet, see docstring)
+    # One entry per positive edge, with its closing price if one was saved
+    closing_odds = load_closing_odds(season, round_num, data_dir)
     prediction_time_ev_log = []
 
     fixtures_scored = []
@@ -222,6 +229,7 @@ def score_round(season, round_num, data_dir="data"):
                     due_hits += 1
 
         # Try-scorer edge hit rate + Brier + prediction-time EV log
+        closing_prices = closing_odds.get(f"{home} v {away}", {}).get("try_scorer", {})
         for edge in fixture.get("try_scorer_edges", []):
             our_p = edge.get("our_probability")
             mkt_p = edge.get("market_probability")
@@ -239,7 +247,7 @@ def score_round(season, round_num, data_dir="data"):
                 if actual_scored:
                     edge_hits += 1
 
-                # Prediction-time EV log entry (not CLV -- see docstring)
+                closing_p = closing_prices.get(player)
                 ev_entry = {
                     "player_name": player,
                     "team": team,
@@ -247,10 +255,9 @@ def score_round(season, round_num, data_dir="data"):
                     "market_probability": round(mkt_p, 4) if mkt_p is not None else None,
                     "edge": round(edge_val, 4),
                     "outcome_scored": actual_scored,
-                    # closing_market_probability: not yet captured -- future
-                    # cron-job.org near-kickoff odds step will populate this,
-                    # enabling true CLV = (our_p / closing_p - 1).
-                    "closing_market_probability": None,
+                    # None when no closing price was saved for this player
+                    "closing_market_probability": closing_p,
+                    "clv": round(closing_p / mkt_p - 1, 4) if closing_p and mkt_p else None,
                 }
                 prediction_time_ev_log.append(ev_entry)
 
@@ -273,6 +280,8 @@ def score_round(season, round_num, data_dir="data"):
     our_tryscorer_brier = round(sum(our_tryscorer_brier_terms) / len(our_tryscorer_brier_terms), 4) if our_tryscorer_brier_terms else None
     mkt_tryscorer_brier = round(sum(mkt_tryscorer_brier_terms) / len(mkt_tryscorer_brier_terms), 4) if mkt_tryscorer_brier_terms else None
 
+    clvs = [e["clv"] for e in prediction_time_ev_log if e["clv"] is not None]
+
     return {
         "season": season,
         "round": round_num,
@@ -291,11 +300,8 @@ def score_round(season, round_num, data_dir="data"):
         "brier_tryscorer_ours": our_tryscorer_brier,
         "brier_tryscorer_market": mkt_tryscorer_brier,
         "prediction_time_ev_log": prediction_time_ev_log,
-        # CLV note: closing_market_probability is None in all ev_log entries
-        # until a near-kickoff odds capture step is added to the pipeline.
-        # Once populated, true CLV per entry = our_probability /
-        # closing_market_probability - 1. Do not compute CLV from
-        # market_probability (prediction-time) -- that's EV, not CLV.
+        "closing_prices_captured": len(clvs),
+        "average_clv": round(sum(clvs) / len(clvs), 4) if clvs else None,
         "fixture_detail": fixtures_scored,
     }
 
@@ -416,9 +422,13 @@ def print_cumulative_summary(ledger_path="data/accuracy_ledger.json"):
     if ts_ours is not None:
         ts_mkt_str = f"{ts_mkt:.4f}" if ts_mkt is not None else "n/a"
         print(f"  Brier (try-scorer): ours={ts_ours:.4f}  market={ts_mkt_str}")
-    print(f"  NOTE: CLV not yet computable -- closing_market_probability")
-    print(f"        is None in all ev_log entries until a near-kickoff")
-    print(f"        odds capture step is added to the pipeline.")
+    clvs = [b["clv"] for e in ledger for b in e.get("prediction_time_ev_log", [])
+            if b.get("clv") is not None]
+    if clvs:
+        print(f"  Closing prices: {len(clvs)} of {all_edge_flagged} bets, price moved our way by "
+              f"{100 * sum(clvs) / len(clvs):+.1f}% on average")
+    else:
+        print("  Closing prices: none captured yet")
     print(f"{'='*55}\n")
 
 
@@ -440,7 +450,8 @@ if __name__ == "__main__":
     print(f"  Edge hit rate:     {entry['try_scorer_edge_hit_rate_pct']}% ({entry['try_scorer_edges_flagged']} flagged)")
     print(f"  Brier (winner):    ours={entry['brier_winner_ours']}  market={entry['brier_winner_market']}")
     print(f"  Brier (try-scorer): ours={entry['brier_tryscorer_ours']}  market={entry['brier_tryscorer_market']}")
-    print(f"  EV log entries:    {len(entry['prediction_time_ev_log'])} positive edges logged")
+    print(f"  EV log entries:    {len(entry['prediction_time_ev_log'])} positive edges logged, "
+          f"{entry['closing_prices_captured']} with a closing price")
     print(f"Ledger updated: {path}")
 
     print_cumulative_summary(args.ledger_path)

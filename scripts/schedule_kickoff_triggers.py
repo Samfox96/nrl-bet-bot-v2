@@ -46,8 +46,9 @@ import time
 import json
 import argparse
 import requests
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 sys.path.insert(0, str(Path(__file__).parent))
 from find_team_list_url import find_latest_team_list_url
@@ -59,11 +60,29 @@ GITHUB_OWNER = "Samfox96"
 GITHUB_REPO = "nrl-bet-bot-v2"
 TARGET_WORKFLOW_FILE = "team-list-polling.yml"
 HOURS_BEFORE_KICKOFF = 1
+# kickoff_aest is always UTC+10. The triggers are booked in Sydney time, which is UTC+11 in daylight saving
+# (rounds 1-5 or so), so without converting they fired two hours before kickoff, not one.
+AEST = timezone(timedelta(hours=10))
+SYDNEY = ZoneInfo("Australia/Sydney")
+TEAM_ALIASES_PATH = Path(__file__).resolve().parent.parent / "data" / "team_aliases.json"
 
 REQUEST_HEADERS = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
                    "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
 }
+
+
+def trigger_time(kickoff_aest):
+    """When to fire, as a Sydney time with its timezone: HOURS_BEFORE_KICKOFF before kickoff."""
+    return (kickoff_aest.replace(tzinfo=AEST) - timedelta(hours=HOURS_BEFORE_KICKOFF)).astimezone(SYDNEY)
+
+
+def full_team_names(kickoffs, aliases_path=TEAM_ALIASES_PATH):
+    """The team-list page gives short names ("Knights"); the saved predictions use full ones."""
+    with open(aliases_path) as f:
+        aliases = json.load(f)["aliases"]
+    return [{**k, "home_team": aliases.get(k["home_team"], k["home_team"]),
+             "away_team": aliases.get(k["away_team"], k["away_team"])} for k in kickoffs]
 
 
 def get_required_env(name):
@@ -101,7 +120,7 @@ def fetch_current_round_kickoffs():
     page_resp = requests.get(url, headers=REQUEST_HEADERS, timeout=30)
     page_resp.raise_for_status()
 
-    kickoffs = extract_kickoffs_from_html(page_resp.text)
+    kickoffs = full_team_names(extract_kickoffs_from_html(page_resp.text))
     print(f"Extracted {len(kickoffs)} kickoff times for round {round_num}.")
 
     return round_num, kickoffs
@@ -266,12 +285,12 @@ def main():
                   f"proceeding WITHOUT duplicate protection this run. "
                   f"Check cron-job.org manually afterward for real duplicates.")
 
-    now = datetime.now()
+    now = datetime.now(timezone.utc)
     created_count = 0
     skipped_duplicate_count = 0
 
     for match in kickoffs:
-        trigger_dt = match["kickoff_aest"] - timedelta(hours=HOURS_BEFORE_KICKOFF)
+        trigger_dt = trigger_time(match["kickoff_aest"])
 
         if trigger_dt < now:
             print(f"Skipping {match['home_team']} v {match['away_team']}: "
@@ -290,7 +309,7 @@ def main():
 
         if args.dry_run:
             print(f"[DRY RUN] Would schedule trigger for "
-                  f"{match['home_team']} v {match['away_team']} at {trigger_dt} AEST "
+                  f"{match['home_team']} v {match['away_team']} at {trigger_dt} "
                   f"(kickoff {match['kickoff_aest']})")
             created_count += 1
             continue

@@ -1,0 +1,191 @@
+diff --git a/.github/workflows/nrl-summary.yml b/.github/workflows/nrl-summary.yml
+index 95dd5f7..58c033b 100644
+--- a/.github/workflows/nrl-summary.yml
++++ b/.github/workflows/nrl-summary.yml
+@@ -1,11 +1,12 @@
+ name: NRL BetBot summary
+ 
+-# The free, no-AI job behind the BetBot app (ADR-059, docs/briefs/nrl-betbot-app.md). It reads the NRL bot's public
++# The free, no-AI job behind the BetBot app (ADR-059, docs/briefs/nrl-betbot-app.md). It reads the NRL bot's
+ # files and run history, tidies them (scripts/nrl/summaries.mjs) and saves five short summaries into Studio OS through
+ # the crew function. The app reads only those, never GitHub, so it loads fast and GitHub can't rate-limit it.
+ #
+ # Thursday and Friday mornings (Sydney), after the bot's Thursday update and predictions; run it by hand any time
+ # (Actions → NRL BetBot summary → Run workflow; tick "dry run" to see what it would save without saving).
++# NRL_READ_TOKEN is a key that can only read the bot's repo, needed once that repo is private (Contents and Actions, read-only).
+ # Never uses Claude. It reports in to Studio OS like every module, so a missing run raises an alert.
+ on:
+   schedule:
+@@ -33,7 +34,8 @@ jobs:
+       RAW_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
+       RAW_CREW_SECRET: ${{ secrets.CREW_SECRET }}
+       RAW_HEARTBEAT_SECRET: ${{ secrets.HEARTBEAT_SECRET }}
+-      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
++      RAW_READ_TOKEN: ${{ secrets.NRL_READ_TOKEN }}
++      JOB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+       DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
+     steps:
+       - uses: actions/checkout@v7.0.1
+@@ -51,7 +53,10 @@ jobs:
+           ref=$(printf '%s' "$RAW_PROJECT_ID" | tr -d '[:space:]' | sed -E 's#^https?://##; s#\.supabase\.co.*$##')
+           sec=$(printf '%s' "$RAW_CREW_SECRET" | tr -d '[:space:]')
+           echo "::add-mask::$sec"
+-          CREW_URL="https://${ref}.supabase.co/functions/v1/crew" CREW_SECRET="$sec" node scripts/nrl/run.mjs
++          # The read-only key for the bot's repo if it's set, else this job's own key (which can only read public repos).
++          read=$(printf '%s' "$RAW_READ_TOKEN" | tr -d '[:space:]')
++          if [ -n "$read" ]; then echo "::add-mask::$read"; echo "Reading the bot's files with NRL_READ_TOKEN."; else read="$JOB_TOKEN"; echo "NRL_READ_TOKEN isn't set; using this job's own key."; fi
++          GITHUB_TOKEN="$read" CREW_URL="https://${ref}.supabase.co/functions/v1/crew" CREW_SECRET="$sec" node scripts/nrl/run.mjs
+ 
+       - name: Report in to Studio OS
+         if: always() && env.DRY_RUN == ''
+diff --git a/scripts/nrl/run.mjs b/scripts/nrl/run.mjs
+index c2ca411..210095f 100644
+--- a/scripts/nrl/run.mjs
++++ b/scripts/nrl/run.mjs
+@@ -4,9 +4,11 @@
+ //   node scripts/nrl/run.mjs            posts the summaries
+ //   DRY_RUN=1 node scripts/nrl/run.mjs  prints what it would post, posts nothing
+ //
+-// Needs CREW_URL and CREW_SECRET to post. GITHUB_TOKEN is optional (it lifts GitHub's rate limit on reads).
+-// A source that isn't there yet (the bot's pull request isn't merged) is skipped, never an error. A save that
+-// fails IS an error, so the run turns red.
++// Needs CREW_URL and CREW_SECRET to post. GITHUB_TOKEN is optional while the bot's repo is public (it lifts GitHub's
++// rate limit on reads) and needed once it's private: then it must be a key that can read that repo.
++// A file the bot hasn't written yet (it isn't in its data folder's listing) is skipped, never an error. A listing or a
++// listed file that can't be read IS an error, and so is a save that fails, so the run turns red. GitHub answers
++// "not found" for a private file the key can't see, so a 404 alone must never count as "not written yet".
+ 
+ import { REPO, buildSnapshots, latestBacktestName, parseCsv, trendsSummary } from './summaries.mjs'
+ 
+@@ -24,35 +26,37 @@ export async function run(deps = {}) {
+   const error = deps.error ?? console.error
+   const headers = { 'user-agent': 'studio-os-nrl-summary', ...(env.GITHUB_TOKEN ? { authorization: `Bearer ${env.GITHUB_TOKEN}` } : {}) }
+ 
+-  async function get(url, { optional = false } = {}) {
++  async function read(url) {
+     const res = await fetchFn(url, { headers })
+-    if (res.status === 404 && optional) return null
+-    if (!res.ok) throw new Error(`${url} answered ${res.status}`)
+-    return res.json()
++    if (res.ok) return res
++    const hint = [401, 403, 404].includes(res.status) ? `. If ${REPO} is private, check the NRL_READ_TOKEN secret: missing, expired, or without Contents and Actions read access` : ''
++    throw new Error(`Couldn't read the bot's files: ${url} answered ${res.status}${hint}`)
+   }
++  const get = async (url) => (await read(url)).json()
+ 
+-  const dataFiles = (await get(`${API}/contents/data`, { optional: true })) ?? []
+-  const names = dataFiles.map((f) => f.name)
+-  const historyFiles = ((await get(`${API}/contents/data/picks_history`, { optional: true })) ?? []).filter((f) => f.name.endsWith('.json'))
++  const names = (await get(`${API}/contents/data`)).map((f) => f.name)
++  /** A file from the data folder, or null when the bot hasn't written it yet. */
++  const dataFile = async (name) => (names.includes(name) ? read(`${RAW}/${name}`) : null)
++  const dataJson = async (name) => (await dataFile(name))?.json() ?? null
++  const historyFiles = names.includes('picks_history') ? (await get(`${API}/contents/data/picks_history`)).filter((f) => f.name.endsWith('.json')) : []
+ 
+   const backtestName = latestBacktestName(names)
+   const [picks, backtest, ledger, runsResponse, ...historyWeeks] = await Promise.all([
+-    get(`${RAW}/weekly_picks.json`, { optional: true }),
+-    backtestName ? get(`${RAW}/${backtestName}`, { optional: true }) : null,
+-    get(`${RAW}/accuracy_ledger.json`, { optional: true }),
++    dataJson('weekly_picks.json'),
++    backtestName ? dataJson(backtestName) : null,
++    dataJson('accuracy_ledger.json'),
+     get(`${API}/actions/runs?per_page=60&branch=main`),
+-    ...historyFiles.map((f) => get(`${RAW}/picks_history/${f.name}`, { optional: true })),
++    ...historyFiles.map((f) => get(`${RAW}/picks_history/${f.name}`)),
+   ])
+ 
+-  // The player data for the Trends tab (about 1.5 MB of CSV; a missing or odd file just leaves the tab without that card).
++  // The player data for the Trends tab (about 1.5 MB of CSV; a missing or odd file just leaves the tab without that card,
++  // but one that's there and can't be read stops the run like any other).
+   let trends = null
++  const [playersRes, matchRes, aliasRes] = await Promise.all(['nrl_master.csv', 'match_data_FINAL_fixed.csv', 'team_aliases.json'].map(dataFile))
+   try {
+-    const res = await fetchFn(`${RAW}/nrl_master.csv`, { headers })
+-    const matchRes = await fetchFn(`${RAW}/match_data_FINAL_fixed.csv`, { headers }).catch(() => null)
+-    const matches = matchRes?.ok ? parseCsv(await matchRes.text()) : []
+-    const aliasRes = await fetchFn(`${RAW}/team_aliases.json`, { headers }).catch(() => null)
+-    const aliases = aliasRes?.ok ? ((await aliasRes.json())?.aliases ?? {}) : {}
+-    if (res.ok) trends = trendsSummary(parseCsv(await res.text()), undefined, matches, aliases)
++    const matches = matchRes ? parseCsv(await matchRes.text()) : []
++    const aliases = aliasRes ? ((await aliasRes.json())?.aliases ?? {}) : {}
++    if (playersRes) trends = trendsSummary(parseCsv(await playersRes.text()), undefined, matches, aliases)
+   } catch (e) {
+     log(`Skipping trends: ${e.message}`)
+   }
+diff --git a/scripts/nrl/run.test.mjs b/scripts/nrl/run.test.mjs
+index 2181b9f..264a76f 100644
+--- a/scripts/nrl/run.test.mjs
++++ b/scripts/nrl/run.test.mjs
+@@ -27,7 +27,7 @@ const quiet = { log: () => {}, error: () => {} }
+ describe('run', () => {
+   it('reads what exists, skips what does not, and saves each summary', async () => {
+     const net = fakeNetwork({
+-      [`${API}/contents/data`]: [{ name: 'backtest_2026.json' }, { name: 'accuracy_ledger.json' }],
++      [`${API}/contents/data`]: ['weekly_picks.json', 'backtest_2026.json', 'accuracy_ledger.json', 'picks_history'].map((name) => ({ name })),
+       [`${API}/contents/data/picks_history`]: [{ name: '2026_round_18.json' }, { name: 'README.md' }],
+       [`${RAW}/weekly_picks.json`]: { status: 'ok', round: 22, picks: [] },
+       [`${RAW}/backtest_2026.json`]: { season: 2026, rounds_covered: 31 },
+@@ -56,7 +56,7 @@ describe('run', () => {
+ 
+   it('saves the trends when the player data is there, and still saves the rest when it is not', async () => {
+     const csv = 'player_name,team,round,season,tries,mins_played,opponent\n' + [1, 2, 3, 4, 5, 6].map((r) => `Star,ROO,${r},2026,1,80:00,X`).join('\n')
+-    const net = fakeNetwork({ [`${API}/actions/runs?per_page=60&branch=main`]: { workflow_runs: [workflowRun] } })
++    const net = fakeNetwork({ [`${API}/contents/data`]: [{ name: 'nrl_master.csv' }], [`${API}/actions/runs?per_page=60&branch=main`]: { workflow_runs: [workflowRun] } })
+     const fetch = async (url, init) => (url === `${RAW}/nrl_master.csv` ? { ok: true, status: 200, text: async () => csv } : net.fetch(url, init))
+     const result = await run({ fetch, env: connected, ...quiet })
+     expect(result.saved).toBe(2)
+@@ -65,7 +65,7 @@ describe('run', () => {
+   })
+ 
+   it('a nudge that cannot be sent never turns the run red', async () => {
+-    const net = fakeNetwork({ [`${API}/actions/runs?per_page=60&branch=main`]: { workflow_runs: [workflowRun] } })
++    const net = fakeNetwork({ [`${API}/contents/data`]: [], [`${API}/actions/runs?per_page=60&branch=main`]: { workflow_runs: [workflowRun] } })
+     const fetch = async (url, init) => {
+       if (init?.method === 'POST' && JSON.parse(init.body).action === 'nrl_nudge') throw new Error('offline')
+       return net.fetch(url, init)
+@@ -75,7 +75,7 @@ describe('run', () => {
+   })
+ 
+   it('a failed save is counted so the run goes red', async () => {
+-    const net = fakeNetwork({ [`${API}/actions/runs?per_page=60&branch=main`]: { workflow_runs: [workflowRun] } }, { postStatus: 500 })
++    const net = fakeNetwork({ [`${API}/contents/data`]: [], [`${API}/actions/runs?per_page=60&branch=main`]: { workflow_runs: [workflowRun] } }, { postStatus: 500 })
+     const errors = []
+     const result = await run({ ...net, env: connected, log: () => {}, error: (m) => errors.push(m) })
+     expect(result.failed).toBe(1)
+@@ -83,14 +83,14 @@ describe('run', () => {
+   })
+ 
+   it('a dry run posts nothing', async () => {
+-    const net = fakeNetwork({ [`${API}/actions/runs?per_page=60&branch=main`]: { workflow_runs: [workflowRun] } })
++    const net = fakeNetwork({ [`${API}/contents/data`]: [], [`${API}/actions/runs?per_page=60&branch=main`]: { workflow_runs: [workflowRun] } })
+     const result = await run({ ...net, env: { ...connected, DRY_RUN: '1' }, ...quiet })
+     expect(net.posts).toEqual([])
+     expect(result.skipped).toBe(1)
+   })
+ 
+   it('without the Studio OS connection it says so and posts nothing', async () => {
+-    const net = fakeNetwork({ [`${API}/actions/runs?per_page=60&branch=main`]: { workflow_runs: [workflowRun] } })
++    const net = fakeNetwork({ [`${API}/contents/data`]: [], [`${API}/actions/runs?per_page=60&branch=main`]: { workflow_runs: [workflowRun] } })
+     const logs = []
+     const result = await run({ ...net, env: {}, log: (m) => logs.push(m), error: () => {} })
+     expect(net.posts).toEqual([])
+@@ -102,4 +102,18 @@ describe('run', () => {
+     const fetch = async () => ({ ok: false, status: 500, json: async () => ({}), text: async () => '' })
+     await expect(run({ fetch, env: connected, ...quiet })).rejects.toThrow('answered 500')
+   })
++
++  it('goes red when the key can see the runs but not the files', async () => {
++    const net = fakeNetwork({ [`${API}/actions/runs?per_page=60&branch=main`]: { workflow_runs: [workflowRun] } })
++    await expect(run({ ...net, env: { DRY_RUN: '1' }, ...quiet })).rejects.toThrow('NRL_READ_TOKEN')
++  })
++
++  it.each(['accuracy_ledger.json', 'nrl_master.csv', 'picks_history'])('goes red when %s is listed but cannot be read', async (name) => {
++    const net = fakeNetwork({
++      [`${API}/contents/data`]: [{ name }],
++      [`${API}/actions/runs?per_page=60&branch=main`]: { workflow_runs: [workflowRun] },
++    })
++    await expect(run({ ...net, env: connected, ...quiet })).rejects.toThrow(`${name} answered 404`)
++    expect(net.posts).toEqual([])
++  })
+ })
