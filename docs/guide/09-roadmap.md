@@ -18,6 +18,6 @@ flowchart LR
 | 2. Terms checked | nrl.com and The Odds API terms read; picks stay private | To do (Together item) |
 | 3. A real season of picks | Every round of 2027 picked early in the week, with saved prices and closing prices | Starts with the 2027 season (about March) |
 | 4. Calibrate and prove | Refit the calibration after about round 5; check the round 1–5 accuracy; does the pretend-money line beat the bookies' own prices? | Needs 2027 data |
-| 5. More markets | Multiple try scorers and winner-with-margin, if free prices exist | Research to do |
+| 5. More markets | Multiple try scorers, if Sportsbet really prices it; winner-with-margin isn't offered by the price service | [Research done](../research/odds-api-extra-markets-2026-12.md); a live check runs by itself at 2027 round 1 |
 
 Not planned: real-money tracking, a public tips newsletter, or anything public without a lawyer.

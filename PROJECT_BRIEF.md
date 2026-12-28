@@ -114,7 +114,7 @@ A rigorous, data-driven NRL prediction system (Elo-based win/margin model + 8-co
 - Tuesday baseline scrape drifts 1h at daylight-saving transitions (early April / early October)
 - `totals` (over/under) line-mismatch across bookmakers — real, unsolved
 - CLV is `null` until the first R18 kickoff trigger fires with the new dispatch inputs
-- Odds API budget: 500 credits/month. Current usage: ~40 credits/round (24 predictions + 16 closing) = ~160/month with 4 rounds. Comfortable headroom.
+- Odds API budget: 500 credits/month. Current usage: 27 credits for a 9-match round (3 markets a match), up to 135/month. Closing prices would add the same again, but have never been captured (see `docs/research/odds-api-extra-markets-2026-12.md`).
 
 ---
 

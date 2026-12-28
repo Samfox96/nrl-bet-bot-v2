@@ -30,7 +30,7 @@ WHAT IT DOES:
      (data/predictions_history/{season}_round_{N}.json).
   2. For the specific fixture identified by --home-team/--away-team,
      re-fetches the live odds from the-odds-api.com (Sportsbet only,
-     h2h + player_try_scorer_anytime markets, 2 credits).
+     same three markets as the predictions, 3 credits).
   3. For each EV log entry matching this fixture where
      closing_market_probability is still None, looks up the current
      Sportsbet price for that player and writes the closing probability.
@@ -40,10 +40,15 @@ WHAT IT DOES:
      how many CLV entries were populated.
 
 CREDIT COST:
-  2 markets (h2h + tryscorer) x 1 region (au) = 2 credits per call.
-  Called once per match, 8 matches per round = 16 credits per round.
-  Combined with the predictions run (24 credits): 40 credits/round,
-  ~160 credits/month at 4 rounds -- well within the 500/month budget.
+  3 markets (h2h, tryscorer, spreads) x 1 region (au) = 3 credits per call.
+  Called once per match, 9 matches per round = 27 credits per round.
+  Combined with the predictions run (27 credits): 54 credits/round,
+  up to 270 credits in a 5-round month, within the 500/month budget.
+
+KNOWN PROBLEM (found 26 Dec 2026): it has never captured a price, so it has
+  spent nothing. It looks for `ev_log` in the predictions archive, but
+  score_predictions.py writes that list to accuracy_ledger.json instead.
+  See docs/research/odds-api-extra-markets-2026-12.md.
 
 WHAT IT DOES NOT DO:
   - Does not re-generate predictions. Probabilities are locked at the
