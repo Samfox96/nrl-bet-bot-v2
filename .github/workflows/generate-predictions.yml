@@ -156,6 +156,17 @@ jobs:
         continue-on-error: true
         run: python3 scripts/build_weekly_picks.py --data-dir data
 
+      # Tells Studio OS when a picked player has been ruled out, so it can warn Sam (scripts/late_changes.py).
+      # Best effort: it never stops anything else.
+      - name: Warn if a picked player is out
+        if: steps.picks.outcome == 'success'
+        continue-on-error: true
+        env:
+          HEARTBEAT_URL: ${{ secrets.STUDIO_OS_HEARTBEAT_URL }}
+          HEARTBEAT_SECRET: ${{ secrets.STUDIO_OS_HEARTBEAT_SECRET }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: python3 scripts/late_changes.py --send
+
       - name: Commit predictions file (only runs if generation succeeded)
         if: steps.generate.outcome == 'success'
         run: |

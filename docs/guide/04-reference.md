@@ -8,7 +8,7 @@
 | Wed and Thu ~6:17 am | Schedule Kickoff Triggers | Books a trigger 1 hour before each match (cron-job.org) |
 | Thu ~6 am | Weekly NRL Round Update | Last round's stats and results: scrape, check, merge; scores the picks; heartbeat |
 | Thu ~9 am | Weekly NRL Predictions | Predictions, picks file, email digest |
-| 1 h before each kickoff | Team List Polling (triggered) | Late team changes and closing prices (from 2027 round 1) |
+| 1 h before each kickoff | Team List Polling (triggered) | Late team changes, a warning if a picked player is out, and closing prices (from 2027 round 1) |
 | Thu and Fri ~10:37 am | Studio OS: NRL summary | Reads the public files into the BetBot app |
 | Any time | Backfill rounds | Manual catch-up for a range of rounds |
 

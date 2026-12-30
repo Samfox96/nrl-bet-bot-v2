@@ -4,11 +4,16 @@ _This file is the single source of truth for "is the data trustworthy right now.
 ---
 
 ## Last Updated
+**2026-12-30 (warning when a picked player is out)** — New `scripts/late_changes.py` compares the try-scorer picks with the saved team list, when the picks are made and an hour before each kickoff, and reports to Studio OS (module `nrl-late-changes`), which messages Sam once per player and marks the pick in BetBot.
+- Out means missing from his team's list, or only named as "Reserve". A list from another round, or a team with fewer than 17 named, is "not checked", never "out".
+- **Not known until round 1:** how fast nrl.com updates the team-list page after squads lock (about 90 minutes before kickoff). If it is slow, a change could be missed.
+- Until Studio OS has the matching database update, the report is refused and only a note is printed.
+
 **2026-12-30 (the run before each kickoff works)** — `docs/handover/team-list-polling.patch` is applied, so the kickoff triggers can start a run and closing prices are saved from 2027 round 1.
 - **Late team changes:** `scrape_team_lists.py` compared Sydney winter kickoff times with the runner's UTC clock, 10 hours out, so its check never found a match. It now uses the same clock (`aest_now`).
 - **If nrl.com is down,** closing prices are still saved. A save that clashes with another job's push tries again.
 - **An expired `WORKFLOW_DISPATCH_TOKEN`** now turns the weekly booking run red. Before, only cron-job.org would have seen it. Not known: whether the current key is still good; the last triggered run was 5 July.
-- **Not done:** a late change updates `team_lists_current.csv` only. Nothing re-runs the picks or warns in the app that a picked player is out.
+- **Not done:** a late change doesn't re-run the picks. (The warning is in the entry above.)
 - **Not run live:** the first real test is 2027 round 1 (28 Feb). 6 new tests in `tests/test_kickoff_clock.py`.
 
 **2026-12-26 (closing prices, and changes ready to apply)** — The scripts for closing prices are fixed; **no price is captured until `docs/handover/team-list-polling.patch` is applied** (a workflow edit, needed before 28 Feb 2027).
