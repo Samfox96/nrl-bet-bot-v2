@@ -229,7 +229,7 @@ def build(predictions_path, master_path, now=None):
             now = datetime.fromisoformat(saved) if saved else datetime.now(timezone.utc)
         except (OSError, ValueError, AttributeError):
             now = datetime.now(timezone.utc)
-    priced = [f for f in fixtures if f.get("status") in ("ok", None)]
+    priced = [f for f in fixtures if is_priced(f)]
 
     out = {
         "season": season, "round": rnd, "generated_at": now.isoformat(),
@@ -272,15 +272,42 @@ def build(predictions_path, master_path, now=None):
     return out
 
 
-def write(result, out_path, history_dir):
+def is_priced(fixture):
+    return fixture.get("status") in ("ok", None)
+
+
+def with_started_games(result, saved_path, priced):
+    """
+    The week to save. A round longer than a week is predicted twice (round 1 of 2027), and the second run has
+    no prices for games already played, so their picks from the first run are kept for scoring instead of lost.
+    priced: (home, away) of every fixture this run did price.
+    """
+    try:
+        with open(saved_path, encoding="utf-8") as f:
+            earlier = json.load(f)["picks"]
+        kept = [p for p in earlier if (p["home_team"], p["away_team"]) not in priced]
+    except (OSError, ValueError, KeyError, TypeError):
+        return result
+    if not kept:
+        return result
+    picks = sorted([dict(p) for p in kept + result["picks"]],
+                   key=lambda c: (c["effective_edge"], c["ev_per_unit"]), reverse=True)[:KEEP]
+    for i, p in enumerate(picks, 1):
+        p["rank"] = i
+    return dict(result, picks=picks, status="ok",
+                reason=f"{result['reason']} Saved with picks from an earlier run for games already started.")
+
+
+def write(result, out_path, history_dir, priced=()):
     os.makedirs(os.path.dirname(out_path) or ".", exist_ok=True)
     with open(out_path, "w", encoding="utf-8") as f:
         json.dump(result, f, indent=2)
     if result["status"] != "no_prices" and result.get("season") and result.get("round"):
         os.makedirs(history_dir, exist_ok=True)
         hp = os.path.join(history_dir, f"{result['season']}_round_{result['round']}.json")
+        saved = with_started_games(result, hp, set(priced))
         with open(hp, "w", encoding="utf-8") as f:
-            json.dump(dict(result, archived_at=result["generated_at"]), f, indent=2)
+            json.dump(dict(saved, archived_at=result["generated_at"]), f, indent=2)
         return hp
     return None
 
@@ -294,9 +321,11 @@ def main(argv=None):
     p.add_argument("--history-dir", default=None)
     a = p.parse_args(argv)
     d = a.data_dir
-    result = build(a.predictions or os.path.join(d, "predictions_current.json"),
-                   a.master or os.path.join(d, "nrl_master.csv"))
-    hp = write(result, a.out or os.path.join(d, "weekly_picks.json"), a.history_dir or os.path.join(d, "picks_history"))
+    predictions = a.predictions or os.path.join(d, "predictions_current.json")
+    result = build(predictions, a.master or os.path.join(d, "nrl_master.csv"))
+    priced = [(f.get("home_team"), f.get("away_team")) for f in load_predictions(predictions)[2] if is_priced(f)]
+    hp = write(result, a.out or os.path.join(d, "weekly_picks.json"), a.history_dir or os.path.join(d, "picks_history"),
+               priced)
     print(f"Round {result['round']} ({result['season']}): {result['status']}. {result['reason']}")
     for c in result["picks"][:TOP_N]:
         flags = f"  [{'; '.join(x['text'] for x in c['flags'])}]" if c["flags"] else ""

@@ -4,6 +4,7 @@ One plain line per merged pull request, newest first. Each new pull request that
 
 | Date | PR | What changed |
 |---|---|---|
+| 30 Dec 2026 | — | A round spread over more than a week (round 1 of 2027) no longer turns the Thursday run red, and its second run keeps the picks for games already played |
 | 26 Dec 2026 | — | Closing prices: the scripts that save and score them are fixed (they had never captured one). They start once a waiting workflow change is applied |
 | 26 Dec 2026 | — | Extra markets: winner-with-margin isn't offered by the price service; a one-off check at 2027 round 1 shows whether "2+ tries" is really priced (6 credits at most) |
 | 25 Dec 2026 | This one | Steps for making this repo private, a count of the run minutes it would use, and a page for the nrl.com and The Odds API terms (not read yet) |
