@@ -4,10 +4,10 @@ One plain line per merged pull request, newest first. Each new pull request that
 
 | Date | PR | What changed |
 |---|---|---|
-| 30 Dec 2026 | This one | Closing prices are refused when the listed match is from another season, so an old 2026 trigger firing again in 2027 can't use credits or save the wrong prices |
-| 30 Dec 2026 | — | A round spread over more than a week (round 1 of 2027) no longer turns the Thursday run red, and its second run keeps the picks for games already played |
-| 30 Dec 2026 | This one | Warns you when a picked player is ruled out: checked when the picks are made and about an hour before each game |
-| 30 Dec 2026 | This one | The run an hour before each kickoff works: late team changes and closing prices are saved, from 2027 round 1. An expired trigger key now turns the weekly booking run red |
+| 30 Dec 2026 | #66 | The hour-before-kickoff check was about 10 hours out, so late team changes were missed; now fixed. Closing prices are also refused when the listed match is from another season, so an old 2026 trigger firing again in 2027 can't use credits or save the wrong prices |
+| 30 Dec 2026 | #64 | A round spread over more than a week (round 1 of 2027) no longer turns the Thursday run red, and its second run keeps the picks for games already played |
+| 30 Dec 2026 | #65 | Warns you when a picked player is ruled out: checked when the picks are made and about an hour before each game |
+| 30 Dec 2026 | #63 | The run an hour before each kickoff works: late team changes and closing prices are saved, from 2027 round 1. An expired trigger key now turns the weekly booking run red |
 | 28 Dec 2026 | #59 | Steps for making this repo private, a count of the run minutes it would use, and a page for the nrl.com and The Odds API terms (not read yet) |
 | 28 Dec 2026 | #61 | Closing prices: the scripts that save and score them are fixed (they had never captured one). They start with 2027 round 1, now that the run before each kickoff works |
 | 28 Dec 2026 | #60 | Checked the price service for multiple try scorers and winner-with-margin: winner-with-margin isn't offered; a one-off check at 2027 round 1 will show whether "2+ tries" is really priced (6 credits at most) |

@@ -17,6 +17,7 @@ sequenceDiagram
   S->>B: Read the public files
   S-->>S: BetBot app and the Telegram message
   B->>N: 1 h before each match: late team changes
+  B-->>S: Warn if a picked player is ruled out
   B->>O: Closing prices, to check the edge was real
 ```
 
