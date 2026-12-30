@@ -122,6 +122,14 @@ class ClosingOddsTests(unittest.TestCase):
                          "already_started")
         self.paid_call.assert_not_called()
 
+    def test_an_old_trigger_firing_again_next_season_spends_and_saves_nothing(self):
+        # The same two teams, listed a year later: a 2026 trigger still booked on cron-job.org.
+        next_year = {**EVENT, "commence_time": "2027-07-10T10:00:00Z"}
+        result = self.capture(event=next_year, now=datetime(2027, 7, 10, 9, 0, tzinfo=timezone.utc))
+        self.assertEqual(result, {"status": "wrong_season", "saved": 0})
+        self.paid_call.assert_not_called()
+        self.assertEqual(cco.load_closing_odds(2026, 19, str(self.data)), {})
+
     def test_no_sportsbet_prices_leaves_the_match_open_for_another_try(self):
         self.assertEqual(self.capture(bookmaker="tab")["status"], "no_prices")
         self.assertEqual(self.capture()["status"], "ok")

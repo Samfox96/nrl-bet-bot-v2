@@ -4,6 +4,7 @@ One plain line per merged pull request, newest first. Each new pull request that
 
 | Date | PR | What changed |
 |---|---|---|
+| 30 Dec 2026 | This one | Closing prices are refused when the listed match is from another season, so an old 2026 trigger firing again in 2027 can't use credits or save the wrong prices |
 | 30 Dec 2026 | — | A round spread over more than a week (round 1 of 2027) no longer turns the Thursday run red, and its second run keeps the picks for games already played |
 | 30 Dec 2026 | This one | Warns you when a picked player is ruled out: checked when the picks are made and about an hour before each game |
 | 30 Dec 2026 | This one | The run an hour before each kickoff works: late team changes and closing prices are saved, from 2027 round 1. An expired trigger key now turns the weekly booking run red |

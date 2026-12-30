@@ -22,7 +22,10 @@ WHEN IT ASKS FOR NOTHING (and spends no credits)
   - the round has no saved predictions, or this match has no logged bet to
     compare (no try-scorer the bot rated above the bookie);
   - this match's prices are already saved (a repeated trigger);
-  - the match has kicked off: prices during play aren't closing prices.
+  - the match has kicked off: prices during play aren't closing prices;
+  - the match the price service lists is in another season. cron-job.org
+    triggers have a day and month but no year, so a 2026 one left there fires
+    again in 2027, when the same two teams may be about to meet again.
 
 CREDITS
   3 per match (the same three-market call as the predictions), 27 for a
@@ -146,7 +149,13 @@ def capture_closing_odds(season, round_num, home_team, away_team,
         if event is None:
             print(f"The price service doesn't list {fixture_label}. Nothing captured.")
             return {"status": "event_not_found", "saved": 0}
-        if datetime.fromisoformat(event["commence_time"].replace("Z", "+00:00")) <= now:
+        kickoff = datetime.fromisoformat(event["commence_time"].replace("Z", "+00:00"))
+        # An NRL season never crosses New Year, so the match's year is its season.
+        if kickoff.year != season:
+            print(f"The {fixture_label} match listed is in {kickoff.year}, not {season}: "
+                  f"probably an old trigger firing again. Nothing captured.")
+            return {"status": "wrong_season", "saved": 0}
+        if kickoff <= now:
             print(f"{fixture_label} has already kicked off. Nothing captured.")
             return {"status": "already_started", "saved": 0}
         closing_probs = _sportsbet_tryscorer_probs(
