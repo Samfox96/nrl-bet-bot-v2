@@ -4,6 +4,13 @@ _This file is the single source of truth for "is the data trustworthy right now.
 ---
 
 ## Last Updated
+**2026-12-30 (the run before each kickoff works)** — `docs/handover/team-list-polling.patch` is applied, so the kickoff triggers can start a run and closing prices are saved from 2027 round 1.
+- **Late team changes:** `scrape_team_lists.py` compared Sydney winter kickoff times with the runner's UTC clock, 10 hours out, so its check never found a match. It now uses the same clock (`aest_now`).
+- **If nrl.com is down,** closing prices are still saved. A save that clashes with another job's push tries again.
+- **An expired `WORKFLOW_DISPATCH_TOKEN`** now turns the weekly booking run red. Before, only cron-job.org would have seen it. Not known: whether the current key is still good; the last triggered run was 5 July.
+- **Not done:** a late change updates `team_lists_current.csv` only. Nothing re-runs the picks or warns in the app that a picked player is out.
+- **Not run live:** the first real test is 2027 round 1 (28 Feb). 6 new tests in `tests/test_kickoff_clock.py`.
+
 **2026-12-26 (closing prices, and changes ready to apply)** — The scripts for closing prices are fixed; **no price is captured until `docs/handover/team-list-polling.patch` is applied** (a workflow edit, needed before 28 Feb 2027).
 - **Four things were wrong**, not one: (1) `capture_closing_odds.py` looked for the bets in the wrong file; (2) the triggers sent short team names ("Knights") where the predictions use full ones; (3) `team-list-polling.yml` doesn't declare the inputs the triggers send, and GitHub refuses such a trigger (from GitHub's documented behaviour, not seen in a log; every team-list save since June was a Tuesday one, which fits); (4) the workflow only saved the team lists. 1 and 2 are fixed here, 3 and 4 are in the patch.
 - **Now:** prices go to `data/closing_odds/<season>_round_<n>.json`, and `score_predictions.py` copies them into the ledger when it scores the round, with `closing_prices_captured` and `average_clv`. Saved predictions are never touched. Nothing is spent on a match with no logged bets, one already saved or one that has kicked off.
@@ -125,7 +132,7 @@ Credentials (`CRONJOB_API_KEY`, `WORKFLOW_DISPATCH_TOKEN`, `RESEND_API_KEY`, `DI
 | Edge finding | ✅ Live | Sportsbet-only (2026-07-04) |
 | Decision engine | ✅ Updated 2026-07-04 | ¼ Kelly, uncertainty penalty, exposure cap, same-match discount |
 | Accuracy ledger | ✅ Live | Brier scores added 2026-07-04; first scoreable round = R18 |
-| CLV capture | ⏳ Scripts fixed 26 Dec 2026 | Captures nothing until `docs/handover/team-list-polling.patch` is applied |
+| CLV capture | ⏳ Scripts fixed 26 Dec 2026 | Workflow applied 30 Dec 2026; first real run is 2027 round 1 |
 | `play_the_ball` scraper fix | ⏳ Pending | P5 DIAG fires on R18 scrape — check log for `[P5 DIAG]` lines |
 | DUE WATCH injury-return modifier | ⬜ Not built | Documented open limitation |
 | Calibration map (Platt/isotonic) | ⬜ Blocked | Needs full season of scored rounds; revisit mid-2027 |

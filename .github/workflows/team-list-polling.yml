@@ -92,7 +92,22 @@ name: Team List Polling (Job B)
 # be a deliberate consistency choice, not treated as a bug fix, because
 # there is no real timing defect here to fix.
 on:
-  workflow_dispatch: {}
+  workflow_dispatch:
+    # The kickoff triggers send these (schedule_kickoff_triggers.py). GitHub refuses a trigger that sends inputs
+    # the workflow doesn't declare, so without this list none of them can start a run.
+    inputs:
+      fixture:
+        description: 'Match, as "Home v Away" (blank: only check the team lists)'
+        required: false
+        type: string
+      round:
+        description: 'Round number'
+        required: false
+        type: string
+      season:
+        description: 'Season (year)'
+        required: false
+        type: string
   schedule:
     - cron: '10 6 * * 2'  # Tuesday ~4:10pm AEST -- real baseline team-list scrape
 
@@ -173,28 +188,21 @@ jobs:
         # polling already fire once per match -- so this step is free to add
         # here without any new infrastructure.
         #
-        # Credit cost: 2 markets (h2h + tryscorer) x 1 region (au) = 2
-        # credits per call. 8 calls per round = 16 credits. Combined with
-        # the predictions run (24 credits): 40 credits/round, ~160/month --
-        # well within the 500/month budget (2026-07-04 confirmed).
+        # Credit cost: 3 a match, 27 for a 9-match round. With the predictions
+        # run (27): 54 a round, up to 270 in a five-round month, out of 500.
         #
         # Best-effort: a failed closing odds fetch does NOT block the
         # team-list commit. CLV entries just stay None for that fixture,
         # which is a worse ledger but not a pipeline failure.
-        if: ${{ github.event_name == 'workflow_dispatch' }}
+        # !cancelled(): these prices are gone after kickoff, so nrl.com being down mustn't stop them.
+        if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' }}
         env:
           ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
+          FIXTURE: ${{ inputs.fixture }}
+          ROUND: ${{ inputs.round }}
+          SEASON: ${{ inputs.season }}
         run: |
-          # Extract home and away team from the dispatch inputs.
-          # schedule-kickoffs.yml (cron-job.org trigger creator) passes
-          # the fixture as "Home Team v Away Team" in the workflow inputs
-          # when it creates the trigger -- read it from the environment
-          # variable set by the dispatching job, which uses the fixture
-          # label from the team-list page (season = the match year). Falls back to no-op if
-          # inputs aren't present (e.g. a manual dispatch without them).
-          FIXTURE="${{ github.event.inputs.fixture }}"
-          ROUND="${{ github.event.inputs.round }}"
-          SEASON="${{ github.event.inputs.season }}"
+          # A run started by hand without a match only checks the team lists.
           if [ -z "$FIXTURE" ] || [ -z "$ROUND" ] || [ -z "$SEASON" ]; then
             echo "No fixture/round/season inputs on this dispatch -- closing odds capture skipped."
             echo "(Expected from cron-job.org trigger; manual dispatches without these inputs skip this step.)"
@@ -209,20 +217,22 @@ jobs:
             --round "$ROUND" \
             --home-team "$HOME_TEAM" \
             --away-team "$AWAY_TEAM" \
-            --data-dir data || echo "Closing odds capture failed (best-effort, non-fatal)"
+            --data-dir data || echo "::warning::Closing prices for $HOME_TEAM v $AWAY_TEAM were not saved."
 
       - name: Commit if updated
+        if: ${{ !cancelled() }}
         run: |
           git config user.name "nrl-bot-automation"
           git config user.email "actions@github.com"
-          if [ -f data/team_lists_current.csv ]; then
-            git add data/team_lists_current.csv
-            git diff --staged --quiet && echo "No changes to commit" || (
-              git commit -m "Update team lists ($(date -u +%Y-%m-%dT%H:%M:%SZ))"
-              git push
-            )
+          for path in data/team_lists_current.csv data/closing_odds; do
+            if [ -e "$path" ]; then git add "$path"; fi
+          done
+          if git diff --staged --quiet; then
+            echo "No changes to commit"
           else
-            echo "data/team_lists_current.csv was not created this run -- nothing to commit."
+            git commit -m "Update team lists and closing prices ($(date -u +%Y-%m-%dT%H:%M:%SZ))"
+            # Another job can push while this one runs.
+            git push || (git pull --rebase origin main && git push)
           fi
 
 # STATUS as of 2026-06-22:

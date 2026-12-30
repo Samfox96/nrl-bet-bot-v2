@@ -94,6 +94,21 @@ def get_required_env(name):
     return value
 
 
+def token_problem(github_token):
+    """Why the triggers couldn't start a run with this key, or None. An expired key is only refused at kickoff, on
+    cron-job.org, where nobody sees it, so ask GitHub now and let this run go red instead."""
+    try:
+        r = requests.get(
+            f"{GITHUB_API_BASE}/repos/{GITHUB_OWNER}/{GITHUB_REPO}/actions/workflows/{TARGET_WORKFLOW_FILE}",
+            headers={"Authorization": f"Bearer {github_token}", "Accept": "application/vnd.github+json"}, timeout=30)
+    except requests.RequestException as e:
+        print(f"WARNING: couldn't check WORKFLOW_DISPATCH_TOKEN ({e}). Carrying on.")
+        return None
+    if r.status_code in (401, 404):
+        return f"GitHub refused WORKFLOW_DISPATCH_TOKEN (HTTP {r.status_code}). It has probably expired."
+    return None
+
+
 def fetch_current_round_kickoffs():
     """
     Reuses Job B's existing, already-tested discovery logic: fetch the
@@ -271,6 +286,11 @@ def main():
     if not kickoffs:
         print("No kickoffs found -- nothing to schedule this run.")
         sys.exit(0)
+
+    problem = token_problem(github_token)
+    if problem:
+        print(f"::error::{problem} No team changes or closing prices will be saved until it is replaced.")
+        sys.exit(1)
 
     # Real idempotency check -- fetched ONCE before the loop, not
     # per-match, since the real job list doesn't change mid-run and
