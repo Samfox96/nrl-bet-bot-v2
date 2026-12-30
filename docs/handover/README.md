@@ -5,7 +5,6 @@ The Engineer can't edit workflow files or the studio-os repo, so these are ready
 | File | Apply in | What it does |
 |---|---|---|
 | `studio-os-nrl-read-token.patch` | studio-os | The BetBot summary reads this repo with `NRL_READ_TOKEN` (whitespace stripped, falling back to the job's own key), and goes red when files can't be read |
-| `team-list-polling.patch` | this repo | Lets the kickoff triggers start a run, and saves the closing prices. **Needed before 28 Feb 2027** |
 | `studio-os-extra-markets-card.sql` | studio-os, as a migration | The "2+ tries / winner with margin" decision card, unless one already exists |
 
 To apply a patch, from the top of the repo it belongs to: `git apply <path to the patch>`. Then run that repo's checks.
@@ -15,7 +14,6 @@ To apply a patch, from the top of the repo it belongs to: `git apply <path to th
 ## What was checked
 
 - **studio-os patch**, made against studio-os `c4f43ce`: the updated `run.test.mjs` passes (12 tests, on a small stand-in for vitest, so run `npm test` there). The workflow step was run with a padded, an empty and a blank token. Not run on GitHub or with a real key.
-- **Polling patch**: its closing-price and save steps were run on a copy of this repo with made-up prices. Not run on GitHub.
 - **SQL**: run on a throwaway database after all of studio-os's migrations at `c4f43ce`; it makes one card. The database suite's own checks were not run (pgTAP isn't installed here).
 
 ## The dry-run step in "Shut the door" (part 3, step 4)

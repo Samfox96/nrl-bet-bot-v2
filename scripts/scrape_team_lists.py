@@ -36,13 +36,22 @@ or output at all.
 
 import sys
 import argparse
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 from parse_team_list import parse_team_list_page
 from parse_draw_link_text import extract_kickoffs_from_html
 from kickoff_time import is_within_n_hours_before
+
+
+def aest_now(utc_now=None):
+    """Now, on the same clock as kickoff_aest: UTC+10 all year, with no timezone attached.
+
+    The runner's own clock is UTC. Comparing that with kickoff times made every match look 10 hours further
+    away than it was, so the check an hour before kickoff never saw one and late team changes were missed.
+    """
+    return ((utc_now or datetime.now(timezone.utc)).astimezone(timezone.utc) + timedelta(hours=10)).replace(tzinfo=None)
 
 
 def find_team_list_url(listing_page_text, round_num=None):
@@ -77,7 +86,7 @@ def run(round_num, kickoffs, page_text, output_path, now=None, hours_before=1):
     (a datetime), extracted directly from the same team-list page being
     parsed for player rows -- see extract_kickoffs_from_team_list_page().
     """
-    now = now or datetime.now()
+    now = now or aest_now()
 
     if not kickoffs:
         print(f"No kickoff data could be extracted from the round {round_num} "

@@ -214,6 +214,24 @@ class WriteAndExit(unittest.TestCase):
         self.assertEqual(bp.main(["--data-dir", str(self.d)]), 0)
         self.assertEqual(json.loads((self.d / "weekly_picks.json").read_text())["status"], "no_picks")
 
+    def test_a_second_run_of_a_long_round_keeps_the_picks_of_games_already_played(self):
+        early = dict(fixture(scorers=[scorer("Early", "Broncos", 0.5, 3.0)]), home_team="E1", away_team="E2")
+        late = dict(fixture(scorers=[scorer("Late", "Broncos", 0.5, 3.0)]), home_team="L1", away_team="L2")
+        self.predictions([early, late])
+        self.assertEqual(bp.main(["--data-dir", str(self.d)]), 0)
+        saved = self.d / "picks_history" / "2026_round_10.json"
+        first = json.loads(saved.read_text())["picks"]
+        moved = dict(late, **{k: v for k, v in fixture(scorers=[scorer("Late", "Broncos", 0.6, 3.0)]).items()
+                              if k not in ("home_team", "away_team")})
+        self.predictions([dict(early, status="skipped: no odds"), moved])
+        self.assertEqual(bp.main(["--data-dir", str(self.d)]), 0)
+        shown = json.loads((self.d / "weekly_picks.json").read_text())["picks"]
+        kept = json.loads(saved.read_text())["picks"]
+        self.assertEqual({p["home_team"] for p in shown}, {"L1"})          # only games you can still pick
+        self.assertEqual({p["home_team"] for p in kept}, {"E1", "L1"})     # both are scored later
+        self.assertEqual(len(kept), len(first))                            # the late game's picks were replaced, not doubled
+        self.assertEqual([p["rank"] for p in kept], list(range(1, len(kept) + 1)))
+
 
 HISTORY = ROOT / "data" / "predictions_history"
 
