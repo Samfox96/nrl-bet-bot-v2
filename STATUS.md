@@ -4,6 +4,10 @@ _This file is the single source of truth for "is the data trustworthy right now.
 ---
 
 ## Last Updated
+**2026-12-30 (closing prices refuse another season's match)** — `capture_closing_odds.py` now checks the listed match's year against the season it was asked for, before the 3-credit price call. cron-job.org triggers have no year, so a 2026 one still booked would fire again in 2027 and could have saved 2027 prices in a 2026 file.
+- The old trigger itself still fires and starts a (harmless) run. Whether any are still booked hasn't been checked: that needs the cron-job.org account.
+- The other half of this job, the kickoff check being 10 hours out, was already fixed (next entries). 1 new test in `tests/test_closing_odds.py`.
+
 **2026-12-30 (warning when a picked player is out)** — New `scripts/late_changes.py` compares the try-scorer picks with the saved team list, when the picks are made and an hour before each kickoff, and reports to Studio OS (module `nrl-late-changes`), which messages Sam once per player and marks the pick in BetBot.
 - Out means missing from his team's list, or only named as "Reserve". A list from another round, or a team with fewer than 17 named, is "not checked", never "out".
 - **Not known until round 1:** how fast nrl.com updates the team-list page after squads lock (about 90 minutes before kickoff). If it is slow, a change could be missed.
