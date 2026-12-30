@@ -176,6 +176,18 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+      # Tells Studio OS when a picked player has been ruled out, so it can warn Sam (scripts/late_changes.py).
+      # Best effort: it never stops anything else.
+      - name: Warn if a picked player is out
+        if: ${{ steps.poll.outcome == 'success' && github.event_name == 'workflow_dispatch' && inputs.fixture != '' }}
+        continue-on-error: true
+        env:
+          HEARTBEAT_URL: ${{ secrets.STUDIO_OS_HEARTBEAT_URL }}
+          HEARTBEAT_SECRET: ${{ secrets.STUDIO_OS_HEARTBEAT_SECRET }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          FIXTURE: ${{ inputs.fixture }}
+        run: python3 scripts/late_changes.py --fixture "$FIXTURE" --send
+
       - name: Capture closing odds (CLV, Stage 4)
         # Only fires on cron-job.org workflow_dispatch triggers (i.e. near-
         # kickoff) -- NOT on the Tuesday schedule: baseline scrape).
