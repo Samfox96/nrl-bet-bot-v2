@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en-AU"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>NRL BetBot: three ways to get the terms read</title>
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;background:#fff;color:#111}
+button,textarea{font:inherit;color:inherit}button{cursor:pointer;min-height:44px}
+:focus-visible{outline:3px solid #1a5fd0;outline-offset:2px}
+h1,h2,h3,p{margin:0}
+.top{background:#111;color:#fff;position:sticky;top:0;z-index:2}
+.top div{display:flex;max-width:720px;margin:auto}
+.top button{flex:1;border:0;background:none;color:#c9c9c9;padding:8px 4px;font-size:14px;border-bottom:4px solid transparent}
+.top [aria-pressed=true]{color:#fff;font-weight:700;border-color:#fff}
+.dir{min-height:100vh}.in{max-width:720px;margin:auto;padding:22px 16px 40px}
+.fake{font-size:13px;font-weight:700;padding:7px 10px;margin:14px 0}
+.catch{margin-top:30px;padding-top:14px;border-top:1px solid;font-size:15px}.catch p+p{margin-top:8px}
+
+/* A: a printed page and a yellow highlighter */
+#A{background:#faf9f6;color:#22201c}
+#A h1{font:700 29px/1.12 Georgia,"Times New Roman",serif}#A .lead{margin-top:8px}
+#A .site{display:flex;gap:20px;margin-top:18px;border-bottom:1px solid #22201c}
+#A .site button{border:0;background:none;padding:6px 0;border-bottom:4px solid transparent}
+#A .site [aria-pressed=true]{font-weight:700;border-color:#f2cf00}
+#A textarea{width:100%;height:92px;margin-top:10px;padding:10px;background:#fff;border:1px solid #8a857a;font-size:16px}
+#A .do{display:flex;flex-wrap:wrap;gap:4px 18px;align-items:center;margin-top:6px}
+#A .link{border:0;background:none;padding:8px 0;text-decoration:underline;color:#1a4fa0}
+#A .fake{background:#22201c;color:#faf9f6}
+#A .qa{padding:16px 0;border-bottom:1px solid #cfcabd}
+#A .qa h2{font-size:17px;line-height:1.3}
+#A blockquote{margin:8px 0 0;font:16px/1.5 Georgia,"Times New Roman",serif}#A blockquote b{font-weight:700;margin-right:6px}
+#A mark{background:#ffe23d;color:inherit;padding:1px 2px}
+#A .none{margin-top:8px;color:#5d584d}
+#A .tap{display:flex;gap:8px;margin-top:12px}#A .tap button{flex:1;border:1px solid #22201c;background:#fff;border-radius:3px}
+#A .tap [aria-pressed=true]{background:#22201c;color:#fff;font-weight:700}
+#A .go{width:100%;margin-top:18px;border:0;border-radius:3px;background:#1a4fa0;color:#fff;font-weight:700;padding:12px}#A .go:disabled{background:#d9d5ca;color:#5d584d}
+
+/* B: BetBot's own black terminal */
+#B{background:#050505;color:#f1e9d6;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"DejaVu Sans Mono",monospace;font-size:15px}
+#B h1{font-size:23px;line-height:1.2}#B .lead{margin-top:8px;color:#cfc5ad}
+#B .when{display:flex;margin-top:18px}#B .when button{flex:1;background:none;border:1px solid #5c5544;margin-left:-1px;font-size:14px;padding:6px 4px}
+#B .when [aria-pressed=true]{background:#32c759;color:#050505;border-color:#32c759;font-weight:700}
+#B .fake{background:#ffb000;color:#050505}
+#B .log{list-style:none;margin:0;padding:0}#B .log li{display:grid;grid-template-columns:52px 1fr;gap:10px;padding:7px 0}
+#B .ok{color:#32c759}#B .warn{color:#ffb000}
+#B .card{border:1px solid #5c5544;background:#12110e;padding:16px;margin-top:14px}#B .card h2{font-size:18px;line-height:1.3}
+#B .find{padding:12px 0;border-bottom:1px solid #35312680}#B .find p+p{margin-top:4px}#B .find .q{color:#cfc5ad;font-size:14px}
+#B mark{background:none;color:#ffb000;font-weight:700}#B del{color:#ff8f85}#B ins{color:#32c759;text-decoration:none}
+#B .opts{display:grid;gap:8px;margin-top:14px}#B .opts button{background:none;border:1px solid #32c759;text-align:left;padding:10px 12px}
+#B .opts [aria-pressed=true]{background:#32c759;color:#050505;font-weight:700}
+
+/* C: two letters on a desk */
+#C{background:#23415c;color:#fff}
+#C h1{font-size:28px;line-height:1.12;letter-spacing:-.02em}#C .lead{margin-top:8px}
+#C .who{display:flex;gap:8px;margin-top:18px}#C .who button{flex:1;border:0;background:#17304a;color:#fff;padding:10px 12px;text-align:left;border-radius:6px 6px 0 0}
+#C .who [aria-pressed=true]{background:#fff;color:#1a2632}#C .who b,#C .who span{display:block}#C .who span{font-size:13px}
+#C .paper{background:#fff;color:#1a2632;padding:18px 16px 16px}#C .paper .sub{font-weight:700;padding-bottom:10px;margin-bottom:12px;border-bottom:1px solid #b9c4ce}
+#C .paper p{white-space:pre-line}#C .paper p+p{margin-top:10px}#C .paper ol{margin:8px 0;padding-left:22px}#C .paper li{padding:2px 0}
+#C .send{display:flex;gap:8px;margin-top:16px}#C .send button{flex:1;border-radius:4px;border:1px solid #1a2632;background:#fff;padding:10px 6px;font-weight:700}#C .send .main{background:#1a2632;color:#fff}
+#C fieldset{border:0;margin:22px 0 0;padding:0}#C legend{font-weight:700;font-size:18px;padding:0;margin-bottom:6px}
+#C label{display:flex;gap:12px;padding:10px 0;min-height:44px;border-bottom:1px solid #54708a}#C input{width:20px;height:20px;margin:2px 0 0;accent-color:#ffd166;flex:none}
+#C .then{margin-top:10px;color:#ffe3a1}
+</style></head><body>
+<nav class="top" aria-label="Directions"><div>
+<button data-tab="A">A · Paste and tap</button><button data-tab="B">B · Bot fetches</button><button data-tab="C">C · Ask them</button></div></nav>
+
+<section class="dir" id="A"><div class="in">
+<h1>Paste the terms, tap what they say</h1>
+<p class="lead">It highlights the lines that matter to the bot. You decide what they mean.</p>
+<div class="site"><button data-site="nrl">nrl.com</button><button data-site="odds">The Odds API</button></div>
+<textarea id="paste" aria-label="Terms text" placeholder="Paste all the text of the terms page here"></textarea>
+<div class="do"><a class="link" id="open" target="_blank" rel="noreferrer"></a><button class="link" id="example">Try a made-up example</button></div>
+<p class="fake" id="fakeA" hidden>MADE-UP EXAMPLE. These are not the site's real terms.</p>
+<div id="found" aria-live="polite"></div>
+<button class="go" id="copyA"></button><p id="saidA" role="status"></p>
+<div class="catch"><p><b>You do:</b> open two pages, copy and paste each, then tap seven answers. Nothing you paste leaves your phone.</p>
+<p><b>The catch:</b> it's your chore, and it matches words. A rule written in words it doesn't know is missed, so nothing found never means yes.</p></div>
+</div></section>
+
+<section class="dir" id="B"><div class="in">
+<h1>The bot fetches the terms and sends you the lines</h1>
+<p class="lead">Its weekly run opens both pages. You get one card, then silence until a page changes.</p>
+<div class="when"><button data-when="first">First read</button><button data-when="change">Page changed</button><button data-when="fail">Can't open</button></div>
+<p class="fake">MADE-UP EXAMPLE. No page has been opened yet.</p>
+<ul class="log"></ul><div class="card" aria-live="polite"></div>
+<div class="catch"><p><b>You do:</b> answer one card.</p>
+<p><b>The catch:</b> not proven. The weekly run opens nrl.com in season, but nobody has tried either terms page from it. It also means a program reads the page before we know if programs may. The card needs a small Studio OS change.</p></div>
+</div></section>
+
+<section class="dir" id="C"><div class="in">
+<h1>Ask them, and keep the reply</h1>
+<p class="lead">Two short emails that say exactly what the bot does. A written yes beats our own guess at the wording.</p>
+<div class="who"><button data-to="nrl"></button><button data-to="odds"></button></div>
+<div class="paper"></div>
+<fieldset><legend>Until they answer</legend>
+<label><input type="radio" name="wait" value="on" checked><span>Carry on as now</span></label>
+<label><input type="radio" name="wait" value="off"><span>Stop fetching from anyone who hasn't said yes</span></label></fieldset>
+<p class="then" aria-live="polite"></p>
+<div class="catch"><p><b>You do:</b> send two emails yourself. Nothing here sends them.</p>
+<p><b>The catch:</b> a reply could take weeks or never come, and a no has to be followed. The terms still need a read to finish this stage.</p></div>
+</div></section>
+
+<script src="finder.js"></script>
+<script>
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)]
+const press = (els, on) => els.forEach(b => b.setAttribute('aria-pressed', String(on(b))))
+// Builds elements with textContent, so pasted text can never become markup.
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e }
+const quote = h => Finder.pieces(h.text, h.words).map(p => p.hit ? el('mark', { textContent: p.text }) : p.text)
+const copy = async (text, said) => { try { await navigator.clipboard.writeText(text); said.textContent = 'Copied.' } catch { said.textContent = 'This browser blocked copying.' } }
+
+// Invented wording, so the sketches can be judged. Not taken from either site.
+const MADE_UP = {
+  nrl: '3.1 Example wording: you may view this example site for personal and domestic purposes.\n5.2 Example wording: you must ask us before using any robot, spider or other automated tool on this example site.\n5.4 Example wording: you must not publish or distribute our example content without written permission.',
+  odds: '2.3 Example wording: the free plan is for personal and trial projects.\n4.1 Example wording: you may store example data while your account is open.\n4.6 Example wording: you must not resell the example data or pass it to third parties as a raw feed.',
+}
+const SITES = { nrl: ['nrl.com', 'https://www.nrl.com/', 'Open nrl.com (terms link is at the bottom)'], odds: ['The Odds API', 'https://the-odds-api.com/terms-and-conditions.html', 'Open the terms page'] }
+
+// Top switch. #pick-A, #pick-B or #pick-C in the address opens that one (not #A: the browser would jump to the section and hide its heading).
+const show = t => { press($$('[data-tab]'), b => b.dataset.tab === t); for (const k of 'ABC') $('#' + k).hidden = k !== t }
+$$('[data-tab]').forEach(b => b.onclick = () => { show(b.dataset.tab); history.replaceState(null, '', '#pick-' + b.dataset.tab); scrollTo(0, 0) })
+
+// A
+let site = 'nrl'; const pasted = { nrl: '', odds: '' }, answers = { nrl: {}, odds: {} }
+const isFake = s => pasted[s] === MADE_UP[s]
+function drawFound() {
+  const box = $('#found'); box.replaceChildren(); $('#fakeA').hidden = !isFake(site)
+  if (pasted[site].trim()) for (const q of Finder.find(site, pasted[site])) {
+    const hits = q.hits.slice(0, 3).map(h => el('blockquote', {}, ...(h.clause ? [el('b', { textContent: h.clause })] : []), ...quote(h)))
+    const more = q.hits.length > 3 ? [el('p', { className: 'none', textContent: `${q.hits.length - 3} more lines match. Read those on the page.` })] : []
+    const tap = el('div', { className: 'tap' }, ...['Yes', 'No', 'Unclear'].map(w => el('button', { textContent: w, onclick: () => { answers[site][q.id] = w; press([...tap.children], b => b.textContent === w); drawGo() } })))
+    press([...tap.children], b => b.textContent === answers[site][q.id])
+    box.append(el('div', { className: 'qa' }, el('h2', { textContent: q.ask }), ...(hits.length ? hits : [el('p', { className: 'none', textContent: 'No line found. That isn\u2019t a yes.' })]), ...more, tap))
+  }
+  drawGo()
+}
+function drawGo() {
+  const n = Object.keys(answers.nrl).length + Object.keys(answers.odds).length, b = $('#copyA')
+  b.disabled = n < 7; b.textContent = n < 7 ? `${n} of 7 answered` : 'Copy my answers for Claude'
+}
+function pick(s) {
+  site = s; press($$('[data-site]'), b => b.dataset.site === s); $('#paste').value = pasted[s]
+  Object.assign($('#open'), { href: SITES[s][1], textContent: SITES[s][2] }); drawFound()
+}
+// New text means the old answers were about something else.
+const setText = t => { pasted[site] = t; answers[site] = {}; drawFound() }
+$$('[data-site]').forEach(b => b.onclick = () => pick(b.dataset.site))
+$('#paste').oninput = e => setText(e.target.value)
+$('#example').onclick = () => { $('#paste').value = MADE_UP[site]; setText(MADE_UP[site]) }
+$('#copyA').onclick = () => copy(['nrl', 'odds'].flatMap(s => [`${SITES[s][0]}${isFake(s) ? ' (MADE-UP EXAMPLE, do not save)' : ''}`,
+  ...Finder.find(s, pasted[s]).map(q => `${q.ask} ${answers[s][q.id]}${q.hits[0] ? ` (${q.hits[0].clause || 'no number'}: "${q.hits[0].text.slice(0, 140)}")` : ' (no line found)'}`)]).join('\n'), $('#saidA'))
+
+// B
+const line = (t, cls, text) => el('li', {}, el('span', { textContent: t }), el('span', { className: cls, textContent: text }))
+const optRow = words => { const d = el('div', { className: 'opts' }, ...words.map(w => el('button', { textContent: w, onclick: () => press([...d.children], b => b.textContent === w) }))); press([...d.children], () => false); return d }
+const WHEN = {
+  first: () => [[line('06:02', 'ok', 'nrl.com terms: opened'), line('06:03', 'ok', 'The Odds API terms: opened')],
+    [el('h2', { textContent: '3 lines need your answer' }), ...[['nrl', 'program'], ['nrl', 'show'], ['odds', 'show']].map(([s, id]) => {
+      const q = Finder.find(s, MADE_UP[s]).find(x => x.id === id), h = q.hits[0]
+      return el('div', { className: 'find' }, el('p', { className: 'q', textContent: `${SITES[s][0]}: ${q.ask}` }), el('p', {}, `${h.clause} `, ...quote(h)))
+    }), optRow(['Ask them first', 'Change the bot', 'Stop using that site'])]],
+  change: () => [[line('06:02', 'warn', 'nrl.com terms: changed since last week'), line('06:03', 'ok', 'The Odds API terms: same as last week')],
+    [el('h2', { textContent: 'One line on nrl.com changed' }), el('div', { className: 'find' }, el('p', { className: 'q', textContent: 'May a program read the pages?' }), el('p', {}, '5.2 Example wording: you must ', el('del', { textContent: 'ask us before using' }), ' ', el('ins', { textContent: 'not use' }), ' any robot, spider or other automated tool.')),
+      optRow(['My answer stays the same', 'Stop using nrl.com until I\u2019ve read it'])]],
+  fail: () => [[line('06:02', 'warn', 'nrl.com terms: page didn\u2019t open'), line('06:03', 'ok', 'The Odds API terms: opened')],
+    [el('h2', { textContent: 'Couldn\u2019t read nrl.com' }), el('p', { textContent: 'It tries again next week and saves nothing as an answer. The picks carry on. If it fails twice, you get the page link to copy from instead.' })]],
+}
+function when(k) { press($$('[data-when]'), b => b.dataset.when === k); const [log, card] = WHEN[k](); $('#B .log').replaceChildren(...log); $('#B .card').replaceChildren(...card) }
+$$('[data-when]').forEach(b => b.onclick = () => when(b.dataset.when))
+
+// C. What the letters say the bot does comes from docs/terms-of-use.md.
+const LETTERS = {
+  nrl: { sub: 'May a private hobby project read your match pages?', open: 'Hi,\nI run a small hobby project that makes no money. In season, a program opens your draw, match and team-list pages each week. It keeps the player stats and results to test predictions with pretend money. Parts of it currently say they are an ordinary Chrome browser.',
+    ask: ['May a program read those pages for this?', 'Should it identify itself by name instead?', 'May I keep the stats for personal use?', 'May a few invited people see facts drawn from them?'] },
+  odds: { sub: 'Does the free plan cover a private hobby project?', open: 'Hi,\nI use your free plan for a small hobby project that makes no money. It compares NRL prices with its own predictions, using pretend money.',
+    ask: ['Does the free plan cover this?', 'May I keep past prices to score old predictions?', 'May a few invited people see prices in a private app?'] },
+}
+const status = { nrl: 0, odds: 0 }, STEPS = ['Not sent', 'Sent, waiting', 'They said yes', 'They said no']; let to = 'nrl'
+const wrap = k => LETTERS[k].open + '\n' + LETTERS[k].ask.map((q, i) => `${i + 1}. ${q}`).join('\n') + '\nIf not, I\u2019ll stop. Thanks,\n[your name]'
+function letters() {
+  $$('[data-to]').forEach(b => b.replaceChildren(el('b', { textContent: SITES[b.dataset.to][0] }), el('span', { textContent: STEPS[status[b.dataset.to]] })))
+  press($$('[data-to]'), b => b.dataset.to === to)
+  const L = LETTERS[to], said = el('p', { role: 'status' }), set = n => () => { status[to] = n; letters() }
+  const steps = [[['I\u2019ve sent it', 1]], [['They said yes', 2], ['They said no', 3]], [['Start again', 0]], [['Start again', 0]]][status[to]]
+  $('#C .paper').replaceChildren(el('p', { className: 'sub', textContent: L.sub }), el('p', { textContent: L.open }), el('ol', {}, ...L.ask.map(q => el('li', { textContent: q }))), el('p', { textContent: 'If not, I\u2019ll stop. Thanks,\n[your name]' }),
+    el('div', { className: 'send' }, ...(status[to] === 0 ? [el('button', { className: 'main', textContent: 'Copy email', onclick: () => copy(L.sub + '\n\n' + wrap(to), said) })] : []), ...steps.map(([w, n]) => el('button', { textContent: w, onclick: set(n) }))), said)
+  // A no always stops that site, whatever the waiting choice says.
+  const strict = $('[name=wait]:checked').value === 'off', off = k => status[k] === 3 || (strict && status[k] !== 2)
+  $('#C .then').textContent = off('nrl') ? 'The bot stops: with no new results or team lists it can\u2019t make picks.' : off('odds') ? 'The bot still predicts, but makes no picks: they need a bookmaker\u2019s price.' : 'The bot keeps working for 2027 round 1.'
+}
+$$('[data-to]').forEach(b => b.onclick = () => { to = b.dataset.to; letters() })
+$$('[name=wait]').forEach(r => r.onchange = letters)
+
+const h = location.hash.replace('#pick-', ''); show(['A', 'B', 'C'].includes(h) ? h : 'A'); pick('nrl'); when('first'); letters()
+</script></body></html>

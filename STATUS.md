@@ -4,6 +4,8 @@ _This file is the single source of truth for "is the data trustworthy right now.
 ---
 
 ## Last Updated
+**2026-12-30 (three ways to get the terms read: sketches only)** — `docs/directions/terms-reading/` holds three throwaway directions for the part of "Terms checked" that's left: paste and tap, the bot fetches them, or ask both companies. Nothing the bot does has changed. **Neither set of terms has been read**; every quoted line in the sketches is made up.
+
 **2026-12-30 (closing prices refuse another season's match)** — `capture_closing_odds.py` now checks the listed match's year against the season it was asked for, before the 3-credit price call. cron-job.org triggers have no year, so a 2026 one still booked would fire again in 2027 and could have saved 2027 prices in a 2026 file.
 - The old trigger itself still fires and starts a (harmless) run. Whether any are still booked hasn't been checked: that needs the cron-job.org account.
 - The other half of this job, the kickoff check being 10 hours out, was already fixed (next entries). 1 new test in `tests/test_closing_odds.py`.
